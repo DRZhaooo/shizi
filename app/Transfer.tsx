@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { Download, Upload } from 'lucide-react';
 import { type Book, type Dictionary, key, today, completed } from './model';
 import './transfer.css';
+import { validSignatures, preserveCollection } from './seals';
 
 type Backup = { format: string; savedAt: string; book: Book };
 type Fields = Record<string, unknown>;
@@ -53,6 +54,7 @@ function isBackup(v: unknown, dict: Dictionary): v is Backup {
       'drafts',
       'custom',
       'learned',
+      'signatures',
       'paper',
       'calm',
     ]) ||
@@ -100,7 +102,7 @@ function isBackup(v: unknown, dict: Dictionary): v is Backup {
         return false;
     }
   }
-  return true;
+  return validSignatures(b.journal as Book['journal'], b.signatures);
 }
 
 function summary(book: Book) {
@@ -171,8 +173,9 @@ export function Transfer({
 
   function restore() {
     if (!pending) return;
+    const restored = preserveCollection(pending.book);
     try {
-      localStorage.setItem(key, JSON.stringify(pending.book));
+      localStorage.setItem(key, JSON.stringify(restored));
     } catch {
       report('无法写入浏览器空间，本机记录未更改。请检查可用空间和浏览器设置。');
       return;
@@ -180,14 +183,14 @@ export function Transfer({
     report('');
     preview(undefined);
     inform('已恢复备份。');
-    onRestore(pending.book);
+    onRestore(restored);
   }
 
   return (
     <section className="transfer" aria-label="进度备份">
       <h3>进度备份</h3>
       <p className="muted">
-        备份包含练习记录、知识小测、收藏、复习本、自建字帖、设置和语文草稿。请自行保管，文件不会上传。
+        备份包含练习记录、藏画与题名进度、知识小测、收藏、复习本、自建字帖、设置和语文草稿。请自行保管，文件不会上传。
       </p>
       <input
         type="file"

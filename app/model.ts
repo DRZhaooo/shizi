@@ -28,6 +28,7 @@ export type Book = {
   drafts: Record<string, string>;
   custom: Group[];
   learned?: string[];
+  signatures?: Record<string, string>;
   paper?: string;
   calm?: boolean;
 };

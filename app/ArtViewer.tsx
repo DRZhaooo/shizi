@@ -6,7 +6,7 @@ import './art-viewer.css';
 type Point = { x: number; y: number };
 type Camera = Point & { scale: number };
 type Area = { width: number; height: number };
-type Props = { work: Artwork; close: () => void; onPractice: () => void };
+type Props = { debut?: boolean; work: Artwork; close: () => void; onPractice: () => void };
 
 const clamp = (v: number, low: number, high: number) => Math.max(low, Math.min(high, v));
 const center = (a: Point, b: Point) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
@@ -41,7 +41,7 @@ export function ArtViewer(props: Props) {
   return <Exhibition key={props.work.id} {...props} />;
 }
 
-function Exhibition({ work, close, onPractice }: Props) {
+function Exhibition({ work, close, onPractice, debut }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const pointers = useRef(new Map<number, Point>());
@@ -223,8 +223,8 @@ function Exhibition({ work, close, onPractice }: Props) {
       onKeyDown={keys}
     >
       <section className="av-top">
-        <span className="av-seal" aria-hidden="true">
-          拾字
+        <span className={debut ? 'av-seal av-new-seal' : 'av-seal'} aria-hidden="true">
+          {debut ? '入藏' : '拾字'}
         </span>
         <div>
           <h2>{work.title}</h2>
@@ -234,7 +234,7 @@ function Exhibition({ work, close, onPractice }: Props) {
           <X />
         </button>
       </section>
-      <section className="av-frame">
+      <section className={debut && ready ? 'av-frame av-unfold' : 'av-frame'}>
         <div
           ref={stage}
           className="av-canvas"
