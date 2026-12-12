@@ -1,0 +1,1 @@
+{"name": "拾字 · 中文练习簿", "short_name": "拾字", "display": "standalone", "start_url": "./", "background_color": "#f6f6f1", "theme_color": "#f6f6f1", "icons": [{"src": "./touch.png", "sizes": "512x512", "type": "image/png"}], "scope": "./", "id": "./"}
