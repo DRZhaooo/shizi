@@ -357,7 +357,7 @@ export const paintings: Artwork[] = [
     artist: '马远',
     museum: '克利夫兰艺术博物馆',
     source: 'https://www.clevelandart.org/art/1967.145',
-    note: '看竹下的溪流，鸭子是顺着水势还是迎着水势？',
+    note: '沿着竹梢望向石边，细细的水纹在哪里拐了弯？',
     width: 1283,
     height: 1740,
     position: 50,

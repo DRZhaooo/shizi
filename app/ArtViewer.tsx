@@ -1,12 +1,38 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
-import { Download, ExternalLink, Feather, Maximize, Minus, Pause, Play, Plus, X } from 'lucide-react';
+import {
+  Download,
+  ExternalLink,
+  Feather,
+  Maximize,
+  Minus,
+  Pause,
+  Play,
+  Plus,
+  X,
+  ScanSearch,
+  NotebookPen,
+  ArrowRight,
+} from 'lucide-react';
 import type { Artwork } from './data/artworks';
+import { Sheet } from './Sheet';
+import { looking } from './looking';
 import './art-viewer.css';
 
 type Point = { x: number; y: number };
 type Camera = Point & { scale: number };
 type Area = { width: number; height: number };
-type Props = { debut?: boolean; work: Artwork; close: () => void; onPractice: () => void };
+type Props = {
+  debut?: boolean;
+  work: Artwork;
+  close: () => void;
+  onPractice: (text?: string) => void;
+  onTitle: () => void;
+  titleStarted: boolean;
+  reflection: string;
+  onReflect: (text: string) => void;
+  canSave: boolean;
+  canPractice: boolean;
+};
 
 const clamp = (v: number, low: number, high: number) => Math.max(low, Math.min(high, v));
 const center = (a: Point, b: Point) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
@@ -41,7 +67,22 @@ export function ArtViewer(props: Props) {
   return <Exhibition key={props.work.id} {...props} />;
 }
 
-function Exhibition({ work, close, onPractice, debut }: Props) {
+function Exhibition({
+  work,
+  close,
+  onPractice,
+  debut,
+  onTitle,
+  titleStarted,
+  reflection,
+  onReflect,
+  canSave,
+  canPractice,
+}: Props) {
+  const [writing, write] = useState(false);
+  const [mode, compose] = useState<'initial' | 'detail' | 'whole'>('initial');
+  const study = mode === 'detail';
+  const lesson = looking(work);
   const dialog = useRef<HTMLDialogElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const pointers = useRef(new Map<number, Point>());
@@ -65,27 +106,51 @@ function Exhibition({ work, close, onPractice, debut }: Props) {
 
   useLayoutEffect(() => {
     const root = dialog.current!;
-    const surface = stage.current!;
     root.showModal();
+    return () => root.close();
+  }, []);
+  useLayoutEffect(() => {
+    const surface = stage.current!;
     const resize = () => {
       const bounds = { width: surface.clientWidth, height: surface.clientHeight };
       if (!bounds.width || !bounds.height) return;
       const view = framing(work, bounds);
-      play(false);
       pointers.current.clear();
       measure(bounds);
+      if (mode === 'initial') {
+        move(
+          view.contain({
+            scale: view.start,
+            x: -Infinity,
+            y: (bounds.height - work.height * view.start) / 2,
+          }),
+        );
+        return;
+      }
+      // Coordinates cover the entire image, including colophons. Use the height of
+      // the silk for a handscroll, so a distant bridge remains easy to see.
+      const scale = mode === 'whole' ? view.fit : view.panorama ? view.start * 1.45 : view.fit * 2.32;
       move(
-        view.contain({ scale: view.start, x: -Infinity, y: (bounds.height - work.height * view.start) / 2 }),
+        view.contain({
+          scale,
+          x: bounds.width / 2 - lesson.x * work.width * scale,
+          y: bounds.height / 2 - lesson.y * work.height * scale,
+        }),
       );
     };
     resize();
-    const observer = new ResizeObserver(resize);
+    let lastWidth = surface.clientWidth;
+    let lastHeight = surface.clientHeight;
+    const observer = new ResizeObserver(() => {
+      if (surface.clientWidth === lastWidth && surface.clientHeight === lastHeight) return;
+      lastWidth = surface.clientWidth;
+      lastHeight = surface.clientHeight;
+      play(false);
+      resize();
+    });
     observer.observe(surface);
-    return () => {
-      observer.disconnect();
-      root.close();
-    };
-  }, [work]);
+    return () => observer.disconnect();
+  }, [work, mode]);
 
   // Keep the point between two fingers anchored to the same brush mark.
   function zoom(factor: number, anchor = cx, target = anchor) {
@@ -143,6 +208,11 @@ function Exhibition({ work, close, onPractice, debut }: Props) {
   }, [box, work]);
 
   function toggleTour() {
+    if (study) {
+      compose('initial');
+      play(true);
+      return;
+    }
     if (!playing && (frame.x >= -1 || width <= box.width + 1)) {
       move(contain({ scale: start, x: -Infinity, y: (box.height - work.height * start) / 2 }));
     }
@@ -215,153 +285,248 @@ function Exhibition({ work, close, onPractice, debut }: Props) {
   }
 
   return (
-    <dialog
-      className="art-viewer"
-      ref={dialog}
-      aria-label={'赏画 · ' + work.title}
-      onCancel={close}
-      onKeyDown={keys}
-    >
-      <section className="av-top">
-        <span className={debut ? 'av-seal av-new-seal' : 'av-seal'} aria-hidden="true">
-          {debut ? '入藏' : '拾字'}
-        </span>
-        <div>
-          <h2>{work.title}</h2>
-          <p>{[work.era, work.artist].filter(Boolean).join(' · ')}</p>
-        </div>
-        <button className="av-close" aria-label="关闭赏画" onClick={close}>
-          <X />
-        </button>
-      </section>
-      <section className={debut && ready ? 'av-frame av-unfold' : 'av-frame'}>
-        <div
-          ref={stage}
-          className="av-canvas"
-          data-pan={width > box.width + 1 || height > box.height + 1}
-          onPointerDown={pointerDown}
-          onPointerMove={pointerMove}
-          onPointerUp={release}
-          onPointerCancel={release}
-          onLostPointerCapture={release}
-          onDoubleClick={(e) =>
-            zoom(frame.scale > start + 0.001 ? start / frame.scale : 1.8, local(e.currentTarget, e))
-          }
-        >
-          <img
-            key={trial}
-            src={image}
-            alt={work.title}
-            draggable={false}
-            onLoad={() => load('ready')}
-            onError={() => load('error')}
-            style={{
-              width,
-              height,
-              transform: 'translate3d(' + frame.x + 'px,' + frame.y + 'px,0)',
-              opacity: ready ? 1 : 0,
+    <>
+      <dialog
+        className="art-viewer"
+        ref={dialog}
+        aria-label={'赏画 · ' + work.title}
+        onCancel={close}
+        onKeyDown={keys}
+      >
+        <section className="av-top">
+          <span className={debut ? 'av-seal av-new-seal' : 'av-seal'} aria-hidden="true">
+            {debut ? '入藏' : '拾字'}
+          </span>
+          <div>
+            <h2>{work.title}</h2>
+            <p>{[work.era, work.artist].filter(Boolean).join(' · ')}</p>
+          </div>
+          <button
+            className="av-study"
+            aria-pressed={study}
+            onClick={() => {
+              play(false);
+              compose(study ? 'whole' : 'detail');
             }}
-          />
-          {!ready && (
-            <span role="status" className="av-loading">
-              {loading === 'loading' ? (
-                '正在展开画卷…'
-              ) : (
-                <>
-                  画作未能载入，请检查网络。
-                  <button
-                    onClick={() => {
-                      load('loading');
-                      retry((t) => t + 1);
-                    }}
-                  >
-                    重新载入
-                  </button>
-                </>
-              )}
-            </span>
-          )}
-        </div>
-      </section>
-      <section className="av-controls">
-        {panorama && (
-          <>
-            <button className="av-tour" onClick={toggleTour} disabled={!ready}>
-              {playing ? (
-                <>
-                  <Pause />
-                  暂停展卷
-                </>
-              ) : (
-                <>
-                  <Play />
-                  {frame.x < -1 && frame.x > box.width - width + 1 ? '继续展卷' : '自动展卷'}
-                </>
-              )}
-            </button>
-            <div
-              role="slider"
-              tabIndex={0}
-              className="av-track"
-              aria-label="长卷位置"
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={width > box.width ? Math.round((100 * -frame.x) / (width - box.width)) : 0}
-              onPointerDown={locate}
-              onPointerMove={locate}
-            >
-              <span style={{ backgroundImage: 'url(' + image + ')' }}>
-                <i
-                  style={{
-                    left: Math.max(0, -frame.x / width) * 100 + '%',
-                    width: Math.min(1, box.width / width) * 100 + '%',
-                  }}
-                />
+            disabled={!ready}
+          >
+            {study ? <Maximize /> : <ScanSearch />}
+            {study ? '回看全画' : '细看 · ' + lesson.topic}
+          </button>
+          <button className="av-close" aria-label="关闭赏画" onClick={close}>
+            <X />
+          </button>
+        </section>
+        <section className={debut && ready ? 'av-frame av-unfold' : 'av-frame'}>
+          <div
+            ref={stage}
+            className="av-canvas"
+            data-pan={width > box.width + 1 || height > box.height + 1}
+            onPointerDown={pointerDown}
+            onPointerMove={pointerMove}
+            onPointerUp={release}
+            onPointerCancel={release}
+            onLostPointerCapture={release}
+            onDoubleClick={(e) =>
+              zoom(frame.scale > start + 0.001 ? start / frame.scale : 1.8, local(e.currentTarget, e))
+            }
+          >
+            <img
+              key={trial}
+              src={image}
+              alt={work.title}
+              draggable={false}
+              onLoad={() => load('ready')}
+              onError={() => load('error')}
+              style={{
+                width,
+                height,
+                transform: 'translate3d(' + frame.x + 'px,' + frame.y + 'px,0)',
+                opacity: ready ? 1 : 0,
+              }}
+            />
+            {!ready && (
+              <span role="status" className="av-loading">
+                {loading === 'loading' ? (
+                  '正在展开画卷…'
+                ) : (
+                  <>
+                    画作未能载入，请检查网络。
+                    <button
+                      onClick={() => {
+                        load('loading');
+                        retry((t) => t + 1);
+                      }}
+                    >
+                      重新载入
+                    </button>
+                  </>
+                )}
               </span>
-            </div>
-          </>
-        )}
-        <div className="av-zoom">
-          <button
-            disabled={!ready || frame.scale <= fit + 0.0001}
-            aria-label="缩小"
-            onClick={() => zoom(1 / 1.35)}
-          >
-            <Minus />
-          </button>
-          <span>{Math.round((frame.scale / fit) * 100)}%</span>
-          <button
-            disabled={!ready || frame.scale >= max - 0.0001}
-            aria-label="放大"
-            onClick={() => zoom(1.35)}
-          >
-            <Plus />
-          </button>
-          <button disabled={!ready} onClick={() => zoom(fit / frame.scale)}>
-            <Maximize />
-            适屏
-          </button>
-        </div>
-      </section>
-      <section className="av-end">
-        <p>{work.note}</p>
-        <div className="av-actions">
-          <a href={work.source} target="_blank" rel="noopener noreferrer" title={work.museum}>
-            <ExternalLink />
-            来源
-          </a>
-          {ready && (
-            <a href={image} download={work.title + '.webp'}>
-              <Download />
-              保存画作
-            </a>
+            )}
+          </div>
+        </section>
+        <section className="av-controls">
+          {panorama && (
+            <>
+              <button className="av-tour" onClick={toggleTour} disabled={!ready}>
+                {playing ? (
+                  <>
+                    <Pause />
+                    暂停展卷
+                  </>
+                ) : (
+                  <>
+                    <Play />
+                    {study
+                      ? '从头展卷'
+                      : frame.x < -1 && frame.x > box.width - width + 1
+                        ? '继续展卷'
+                        : '自动展卷'}
+                  </>
+                )}
+              </button>
+              <div
+                role="slider"
+                tabIndex={0}
+                className="av-track"
+                aria-label="长卷位置"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={width > box.width ? Math.round((100 * -frame.x) / (width - box.width)) : 0}
+                onPointerDown={locate}
+                onPointerMove={locate}
+              >
+                <span style={{ backgroundImage: 'url(' + image + ')' }}>
+                  <i
+                    style={{
+                      left: Math.max(0, -frame.x / width) * 100 + '%',
+                      width: Math.min(1, box.width / width) * 100 + '%',
+                    }}
+                  />
+                </span>
+              </div>
+            </>
           )}
-          <button onClick={onPractice}>
-            <Feather />
-            练画中字
-          </button>
-        </div>
-      </section>
-    </dialog>
+          <div className="av-zoom">
+            <button
+              disabled={!ready || frame.scale <= fit + 0.0001}
+              aria-label="缩小"
+              onClick={() => zoom(1 / 1.35)}
+            >
+              <Minus />
+            </button>
+            <span>{Math.round((frame.scale / fit) * 100)}%</span>
+            <button
+              disabled={!ready || frame.scale >= max - 0.0001}
+              aria-label="放大"
+              onClick={() => zoom(1.35)}
+            >
+              <Plus />
+            </button>
+            <button
+              disabled={!ready}
+              onClick={() => {
+                if (study) compose('whole');
+                zoom(fit / frame.scale);
+              }}
+            >
+              <Maximize />
+              适屏
+            </button>
+          </div>
+        </section>
+        <section className="av-end">
+          <p className="av-reading" aria-live="polite">
+            {study ? (
+              <>
+                <strong>{lesson.topic}</strong>
+                {lesson.reading}
+              </>
+            ) : (
+              work.note
+            )}
+          </p>
+          <div className="av-actions">
+            <a
+              href={work.source}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="来源"
+              title={work.museum}
+            >
+              <ExternalLink />
+              <span>来源</span>
+            </a>
+            {ready && (
+              <a href={image} download={work.title + '.webp'} aria-label="保存画作" title="保存画作">
+                <Download />
+                <span>保存画作</span>
+              </a>
+            )}
+            <button
+              className="av-note"
+              onClick={() => {
+                play(false);
+                write(true);
+              }}
+            >
+              <NotebookPen />
+              {reflection.trim() ? '看随笔' : '写一句'}
+            </button>
+            <button onClick={() => onPractice()}>
+              <Feather />
+              练画中字
+            </button>
+          </div>
+        </section>
+      </dialog>
+      {writing && (
+        <Sheet title="观画随笔" close={() => write(false)}>
+          <div className="reflection">
+            <h2>{work.title}</h2>
+            <p className="reflection-author">
+              {work.era} · {work.artist}
+            </p>
+            <label htmlFor="art-thought">{lesson.prompt}</label>
+            <textarea
+              id="art-thought"
+              rows={4}
+              maxLength={100}
+              value={reflection}
+              onChange={(e) => onReflect(e.target.value.slice(0, 100))}
+              placeholder="留一句给下次看画的自己。"
+            />
+            <p className="reflection-saved">
+              <span>{canSave ? '随笔自动保存在本机' : '浏览器存储不可用，请另存随笔'}</span>
+              <span>{reflection.length} / 100</span>
+            </p>
+            <div className="reflection-tools">
+              <button
+                className="link"
+                onClick={() => {
+                  write(false);
+                  onTitle();
+                }}
+              >
+                <Feather size={18} />
+                {titleStarted ? '继续补画名' : '补写画名'}
+              </button>
+              {canPractice ? (
+                <button className="primary" onClick={() => onPractice(reflection)}>
+                  练这句话
+                  <ArrowRight size={17} />
+                </button>
+              ) : (
+                <button className="soft" onClick={() => write(false)}>
+                  返回赏画
+                </button>
+              )}
+            </div>
+            {canPractice && <p className="reflection-help">选取前十个不重复的可练汉字，原句保留在随笔里。</p>}
+          </div>
+        </Sheet>
+      )}
+    </>
   );
 }

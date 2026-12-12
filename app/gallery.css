@@ -314,7 +314,91 @@ body:has(.gallery) {
 .handscrolls .folio-image {
   aspect-ratio: 3.8;
 }
+.dim-art {
+  overflow: hidden;
+  isolation: isolate;
+}
+.dim-art img {
+  filter: brightness(0.74) saturate(0.86) blur(1.15px);
+  transform: scale(1.04);
+  pointer-events: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.hero-img.dim-art img {
+  filter: brightness(0.83) saturate(0.9) blur(1.7px);
+  transform: scale(1.022);
+}
+.preview-art .dim-art img {
+  filter: brightness(0.77) saturate(0.88) blur(1.65px);
+}
+.dim-art::before {
+  position: absolute;
+  content: '';
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(110deg, #202b2815, transparent 68%, #12191014);
+}
+.gallery-cta {
+  display: flex;
+  align-items: center;
+  gap: clamp(13px, 2.3vw, 27px);
+  flex-wrap: wrap;
+}
+.gallery-hint {
+  color: #fff3d5;
+  min-height: 46px;
+  font-weight: 550;
+  gap: 6px;
+  text-shadow: 0 1px 6px #172f2a;
+}
+.gallery-hint:hover {
+  color: white;
+}
+.preview-lesson {
+  margin: 17px auto;
+  padding-block: 16px;
+  text-align: left;
+  border-block: 1px solid #e8e1d3;
+}
+.preview-lesson strong {
+  color: #996336;
+  letter-spacing: 0.16em;
+  font: 600 1.18rem var(--song);
+}
+.preview-art .preview-lesson p {
+  font: 500 1.14rem/1.85 var(--song);
+  color: #26342e;
+}
+.preview-art .preview-threshold {
+  font-size: 0.93rem;
+}
+.art-topic {
+  letter-spacing: 0.04em;
+}
+@media (max-width: 480px) {
+  .gallery-hint {
+    font-size: 0.84rem;
+    letter-spacing: 0;
+  }
+  .gallery-cta .ink-button {
+    padding-inline: 13px;
+    font-size: 0.89rem;
+    gap: 5px;
+  }
+  .gallery-cta {
+    gap: 9px;
+  }
+  .hero-img.dim-art:after {
+    background:
+      linear-gradient(90deg, #142e2ced, #142e2cb5 44%, #142e2c28 100%),
+      linear-gradient(0deg, #102e2bf7, transparent 43%);
+  }
+}
 .work-goal {
+  z-index: 2;
   position: absolute;
   right: 6px;
   bottom: 6px;
@@ -704,215 +788,5 @@ body:has(.gallery) {
   }
   .award:not(.art-award):has(.receipt) p {
     margin: 5px 0 10px;
-  }
-}
-
-/* The tied silk and numbered covers are independent of the painting files. */
-.unopened,
-.sealed-hero {
-  background:
-    repeating-linear-gradient(90deg, #fff4cf03 0 1px, transparent 1px 4px),
-    radial-gradient(ellipse at 71% 35%, #43695a 0%, #213f39 42%, #102e2c 89%);
-}
-.sealed-hero:before {
-  position: absolute;
-  content: '';
-  inset: 0;
-  z-index: -1;
-  opacity: 0.45;
-  background: repeating-radial-gradient(
-    ellipse at 90% 128%,
-    transparent 0 15px,
-    #f9eac61e 16px,
-    transparent 17px 24px
-  );
-  mask-image: linear-gradient(100deg, transparent 22%, black 72%);
-}
-.hero-scroll {
-  position: absolute;
-  inset: 4% 5% 2% 42%;
-  pointer-events: none;
-}
-.hero-buttons {
-  display: flex;
-  gap: 20px;
-  align-items: center;
-}
-.hero-subtitle + .hero-buttons {
-  margin-top: 25px;
-}
-.write-more {
-  min-height: 44px;
-  color: #f7e2b5;
-  font-size: 0.92rem;
-}
-.gallery-tabs button {
-  position: relative;
-}
-.ink-dot {
-  width: 6px;
-  height: 6px;
-  background: #b5452f;
-  position: absolute;
-  top: 6px;
-  right: 7px;
-  border-radius: 50%;
-}
-.seal-queue {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin-top: 15px;
-  color: #875327;
-  font-size: 0.9rem;
-}
-.seal-queue > span {
-  flex: none;
-  font-weight: 600;
-}
-.seal-queue > div {
-  display: flex;
-  overflow: auto;
-  gap: 10px;
-  padding: 3px;
-  scrollbar-width: thin;
-}
-.seal-queue button {
-  background: #fffcf3;
-  min-height: 42px;
-  border-radius: 10px;
-  padding-inline: 14px;
-  border: 1px solid #decda9;
-}
-.seal-queue + .gallery-info {
-  margin-top: 4px;
-}
-.work-tile.ready {
-  border-color: #c48d46;
-}
-.work-tile.ready .work-by {
-  color: var(--jade);
-  font-weight: 600;
-}
-.folio-image.unopened {
-  display: grid;
-  place-items: center;
-}
-.folio-image.unopened:after {
-  content: '';
-  position: absolute;
-  inset: 6px;
-  border: 1px solid #ffdf9e4d;
-  border-radius: 3px;
-  pointer-events: none;
-}
-.folio-image.unopened .sealed-scroll {
-  position: absolute;
-  inset: 0;
-}
-.work-tile:not(.ready) .unopened {
-  --silk: #294e49;
-  background:
-    repeating-linear-gradient(60deg, #ffe9a807 0 1px, transparent 2px 4px),
-    repeating-linear-gradient(-60deg, #ffe9a807 0 1px, transparent 2px 4px),
-    repeating-radial-gradient(circle at 86% 115%, #ffe6b000 0 12px, #ffedbd27 13px, transparent 14px 17px),
-    linear-gradient(110deg, #0002 0%, transparent 12%, #fff6d210 57%, #0003 100%), var(--silk);
-  box-shadow:
-    inset 5px 0 6px #090c1026,
-    inset -1px 0 2px #f6ebcc;
-}
-.work-tile:not(.ready) .cloth-1 {
-  --silk: #876437;
-}
-.work-tile:not(.ready) .cloth-2 {
-  --silk: #34536c;
-}
-.work-tile:not(.ready) .cloth-3 {
-  --silk: #624757;
-}
-.work-tile:not(.ready) .cloth-4 {
-  --silk: #845042;
-}
-.work-tile:not(.ready) .cloth-5 {
-  --silk: #596046;
-}
-.book-spine {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  position: absolute;
-  left: 12%;
-  top: 15%;
-  height: 62%;
-  writing-mode: vertical-rl;
-  letter-spacing: 0.16em;
-  background: #f7edd5;
-  color: #392d20;
-  padding: 3px 4px 0;
-  font: 600 clamp(0.84rem, 1.32vw, 1.1rem) / 1 var(--kai);
-  outline: 1px solid #f6e3bf9e;
-  outline-offset: 2px;
-}
-.work-goal {
-  right: 10px;
-  bottom: 10px;
-}
-.ready .work-goal {
-  background: #fff2ce;
-  color: #764822;
-}
-@media (max-width: 950px) {
-  .hero-scroll {
-    inset: 6% 5% 4% 45%;
-  }
-  .hero-subtitle {
-    font-size: 0.86rem;
-  }
-}
-@media (max-width: 640px) {
-  .sealed-hero {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-  }
-  .hero-scroll {
-    position: relative;
-    inset: auto;
-    width: 70%;
-    height: clamp(90px, 29vw, 135px);
-    margin: 13px auto -8px;
-  }
-  .sealed-hero .hero-info {
-    text-align: center;
-    padding: 5px 18px 24px;
-  }
-  .sealed-hero .hero-info h2 {
-    margin: 6px auto;
-    font-size: 1.58rem;
-  }
-  .sealed-hero :is(.hero-caption, .hero-meter, .hero-buttons) {
-    justify-content: center;
-  }
-  .sealed-hero .hero-buttons {
-    margin-top: 13px;
-  }
-  .hero-subtitle {
-    font-size: 0.82rem;
-  }
-  .sealed-hero .hero-meter {
-    margin-block: 13px;
-  }
-  .seal-queue {
-    gap: 6px;
-    font-size: 0.82rem;
-  }
-  .work-goal {
-    font-size: 0.7rem;
-    padding: 4px 5px;
-  }
-  .book-spine {
-    font-size: clamp(0.72rem, 3.6vw, 1rem);
-    letter-spacing: 0.07em;
-    height: 68%;
   }
 }

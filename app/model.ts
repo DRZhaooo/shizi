@@ -29,6 +29,7 @@ export type Book = {
   custom: Group[];
   learned?: string[];
   signatures?: Record<string, string>;
+  reflections?: Record<string, string>;
   paper?: string;
   calm?: boolean;
 };

@@ -3,10 +3,12 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { riddles } from '../app/data/riddles.ts';
 import { characters } from '../app/data/characters.ts';
+import { looking } from '../app/looking.ts';
 import { readings } from '../app/rewards.ts';
 import {
   cabinet,
-  preserveCollection,
+  remainingTitle,
+  validReflections,
   shelves,
   shortTitle,
   signedTitle,
@@ -47,44 +49,47 @@ test('112 个题名各有线索，缺字可练，待补字不会提前出现在�
   }
 });
 
-test('字数达标只得卷，写齐题名才入藏，两字题名中途退出可从第二字继续', () => {
-  const unclaimed = { journal: hundred, signatures: {} };
-  const first = cabinet(preserveCollection(unclaimed));
-  assert.equal(first.pending.length, 11);
-  assert.equal(first.opened.size, 0);
-  const partial = { ...unclaimed, signatures: { he: '鹤', qianli: '江' } };
-  const midway = cabinet(preserveCollection(JSON.parse(JSON.stringify(partial))));
-  assert.ok(midway.opened.has('he'));
-  assert.ok(midway.partial.has(scrolls[0]));
-  assert.ok(!midway.opened.has('qianli'));
-  assert.equal(midway.pending.length, 10);
+test('练够字数自动入藏，旧版待题名画卷也直接打开，写到一半的画名仍可续练', () => {
+  assert.equal(cabinet({ journal: log(letters.slice(0, 9)), signatures: { he: '鹤' } }).opened.size, 0);
+  assert.deepEqual([...cabinet({ journal: log(letters.slice(0, 10)) }).opened], ['he']);
+  for (const signatures of [undefined, {}, { he: '鹤', qianli: '江' }]) {
+    const { opened } = cabinet({ journal: hundred, signatures });
+    assert.equal(opened.size, 11);
+    assert.ok(opened.has('he') && opened.has('qianli'));
+  }
+  assert.equal(remainingTitle(scrolls[0], { qianli: '江' }), '江');
+  assert.equal(remainingTitle(scrolls[0], { qianli: '江山' }), '');
+  assert.equal(remainingTitle(scrolls[0], undefined), '');
   assert.equal(signedTitle(scrolls[0], '江').join(''), '千里江□图');
-  const full = cabinet({ ...partial, signatures: { ...partial.signatures, qianli: '江山' } });
-  assert.ok(full.opened.has('qianli'));
-  assert.equal(full.pending.length, 9);
-  assert.equal(cabinet({ journal: log('水'), signatures: { he: '鹤' } }).opened.size, 0);
+  const journal = log(
+    letters +
+      readings
+        .flat()
+        .map((g) => g.chars)
+        .join(''),
+  );
+  assert.equal(cabinet({ journal }).opened.size, 112);
 });
 
-test('旧版存档保留原藏画，只迁移一次，此后新得的卷待题；不改动日志', () => {
-  const legacy = { journal: hundred };
-  const current = preserveCollection(legacy);
-  assert.equal(current.journal, legacy.journal);
-  assert.equal(cabinet(current).opened.size, 11);
-  assert.equal(cabinet(current).pending.length, 0);
-  const later = preserveCollection({ ...current, journal: log(letters.slice(0, 110)) });
-  assert.equal(cabinet(later).opened.size, 11);
-  assert.deepEqual(cabinet(later).pending, [album[10]]);
-  const finished = {
-    journal: log(
-      letters +
-        readings
-          .flat()
-          .map((g) => g.chars)
-          .join(''),
-    ),
-  };
-  assert.equal(cabinet(preserveCollection(finished)).opened.size, 112);
-  assert.equal(cabinet({ ...finished, signatures: {} }).pending.length, 112);
+test('112 幅画各有一处可定位的细节、一段导赏和一句随笔引导', () => {
+  const guides = all.map(looking);
+  assert.equal(new Set(guides.map((g) => g.reading)).size, 112);
+  assert.equal(new Set(guides.map((g) => g.prompt)).size, 112);
+  for (const { topic, reading, prompt, x, y } of guides) {
+    assert.ok(
+      topic.length >= 2 && reading.length > 20 && prompt.length >= 8 && /[？。]$/.test(prompt),
+      prompt,
+    );
+    assert.ok(x > 0 && x < 1 && y > 0 && y < 1, reading);
+  }
+});
+
+test('观画随笔兼容旧备份，只接收已入藏画作的百字以内文本', () => {
+  for (const ok of [undefined, {}, { he: '鹤影落在檐上。', qianli: '山'.repeat(100) }])
+    assert.ok(validReflections(hundred, ok));
+  for (const bad of [null, [], { he: 42 }, { he: '云'.repeat(101) }, { missing: '木' }, { qingming: '桥' }]) {
+    assert.equal(validReflections(hundred, bad), false);
+  }
 });
 
 test('备份允许旧版本和未题名的空表，拒绝不存在、错序或未达标的题名', () => {

@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { Download, Upload } from 'lucide-react';
 import { type Book, type Dictionary, key, today, completed } from './model';
 import './transfer.css';
-import { validSignatures, preserveCollection } from './seals';
+import { validSignatures, validReflections } from './seals';
 
 type Backup = { format: string; savedAt: string; book: Book };
 type Fields = Record<string, unknown>;
@@ -55,6 +55,7 @@ function isBackup(v: unknown, dict: Dictionary): v is Backup {
       'custom',
       'learned',
       'signatures',
+      'reflections',
       'paper',
       'calm',
     ]) ||
@@ -102,7 +103,10 @@ function isBackup(v: unknown, dict: Dictionary): v is Backup {
         return false;
     }
   }
-  return validSignatures(b.journal as Book['journal'], b.signatures);
+  return (
+    validSignatures(b.journal as Book['journal'], b.signatures) &&
+    validReflections(b.journal as Book['journal'], b.reflections)
+  );
 }
 
 function summary(book: Book) {
@@ -111,7 +115,17 @@ function summary(book: Book) {
     .filter((c) => c.length);
   const count = new Set(days.flat()).size;
   const drafts = Object.values(book.drafts).filter((t) => t.trim()).length;
-  return '练习 ' + days.length + ' 天，' + count + ' 个字，' + drafts + ' 篇草稿';
+  const notes = Object.values(book.reflections || {}).filter((t) => t.trim()).length;
+  return (
+    '练习 ' +
+    days.length +
+    ' 天，' +
+    count +
+    ' 个字，' +
+    drafts +
+    ' 篇草稿' +
+    (notes ? '，' + notes + ' 则观画随笔' : '')
+  );
 }
 
 export function Transfer({
@@ -173,7 +187,7 @@ export function Transfer({
 
   function restore() {
     if (!pending) return;
-    const restored = preserveCollection(pending.book);
+    const restored = pending.book;
     try {
       localStorage.setItem(key, JSON.stringify(restored));
     } catch {
@@ -190,7 +204,7 @@ export function Transfer({
     <section className="transfer" aria-label="进度备份">
       <h3>进度备份</h3>
       <p className="muted">
-        备份包含练习记录、藏画与题名进度、知识小测、收藏、复习本、自建字帖、设置和语文草稿。请自行保管，文件不会上传。
+        备份包含练习记录、藏画、观画随笔、题名进度、知识小测、收藏、复习本、自建字帖、设置和语文草稿。请自行保管，文件不会上传。
       </p>
       <input
         type="file"

@@ -6,8 +6,7 @@ import { getGlyph, pronounce, type Dictionary, type Preferences, type Glyph } fr
 import { checkStroke } from './stroke-check';
 import type { Artwork } from './data/artworks';
 import { riddles } from './data/riddles';
-import { variant, shelfNames, shelfOf, numberOf, signedTitle } from './seals';
-import { SealedScroll } from './SealedScroll';
+import { shelfNames, shelfOf, numberOf, signedTitle } from './seals';
 import './inscription.css';
 
 type Props = {
@@ -21,7 +20,7 @@ type Props = {
 export function Inscription(props: Props) {
   // A second character starts with a clean board and its own assistance settings.
   return (
-    <Sheet title="题名开卷" close={props.close} wide>
+    <Sheet title="补写画名" close={props.close} wide>
       <Signature key={props.work.id + '-' + props.written.length} {...props} />
     </Sheet>
   );
@@ -80,7 +79,11 @@ function Signature({ work, written, settings, dict, sign, close }: Props) {
     <div className="inscription">
       <div className="riddle">
         <div className="riddle-art">
-          <SealedScroll ready variant={variant(work)} />
+          <img
+            alt=""
+            src={'./art/thumb/' + work.id + '.webp'}
+            style={{ objectPosition: work.position + '% center' }}
+          />
         </div>
         <span className="riddle-label">
           {shelfNames[shelfOf(work)]} · {numberOf(work)}
@@ -118,7 +121,7 @@ function Signature({ work, written, settings, dict, sign, close }: Props) {
         </div>
         <p className="riddle-note">先试着默写，想不起来就看笔顺或跟着描。</p>
         <button className="later" onClick={close}>
-          稍后再题
+          返回赏画
         </button>
       </div>
       <div className="seal-desk">

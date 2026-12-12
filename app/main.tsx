@@ -56,7 +56,7 @@ import { type Artwork } from './data/artworks';
 import { rewards, received, readings } from './rewards';
 import { freshGroup } from './collection';
 import './gallery.css';
-import { cabinet, preserveCollection, shelfOf } from './seals';
+import { cabinet, remainingTitle } from './seals';
 import { riddles } from './data/riddles';
 import { Inscription } from './Inscription';
 
@@ -79,7 +79,7 @@ const navigation = [
   ['藏画阁', Images],
 ] as const;
 function App() {
-  const [book, save] = useState<Book>(() => preserveCollection(getBook()));
+  const [book, save] = useState<Book>(getBook);
   const [dict, load] = useState<Dictionary>();
   const [error, fail] = useState(false);
   const [active, nav] = useState(landingPage);
@@ -88,12 +88,10 @@ function App() {
   const [viewing, viewArt] = useState<Artwork>();
   const [gifts, give] = useState<Artwork[]>([]);
   const [galleryTab, turnPage] = useState(0);
-  const stats = useMemo(() => cabinet(book), [book.journal, book.signatures]);
-  const [debut, setDebut] = useState(false);
+  const stats = useMemo(() => cabinet(book), [book.journal]);
+  const [writingTitle, writeTitle] = useState(false);
   const chooseArt = (work: Artwork) => {
-    if (!stats.opened.has(work.id) && !stats.pending.includes(work)) return;
-    setDebut(false);
-    viewArt(work);
+    if (stats.opened.has(work.id)) viewArt(work);
   };
   const [gain, showGain] = useState<number | null>(null);
   const gainTimer = useRef(0);
@@ -252,6 +250,7 @@ function App() {
     award(null);
     give([]);
     viewArt(undefined);
+    writeTitle(false);
     read(undefined);
     window.speechSynthesis?.cancel();
     open(null);
@@ -265,6 +264,7 @@ function App() {
     award(null);
     give([]);
     viewArt(undefined);
+    writeTitle(false);
     read(undefined);
     window.speechSynthesis?.cancel();
     patch({ group: g, index: i, mode: m });
@@ -289,20 +289,20 @@ function App() {
     else go(1, 1);
   }
   function openCollection() {
-    turnPage(stats.pending.length ? shelfOf(stats.pending[0]) : 0);
+    turnPage(0);
     go(6);
   }
   function inscribe(work: Artwork, letter: string) {
-    const written = book.signatures?.[work.id] || '';
+    const written = remainingTitle(work, book.signatures);
     const answer = riddles[work.id].key;
-    if (!stats.pending.includes(work) || answer[written.length] !== letter) return;
+    if (!stats.opened.has(work.id) || answer[written.length] !== letter) return;
     const updated = record(book, letter, 'trace');
     updated.signatures = { ...book.signatures, [work.id]: written + letter };
     setDate(today());
     save(updated);
     const more = received(stats, rewards(updated.journal));
-    if (gifts.length && more.length) give([...gifts, ...more]);
-    if (written + letter === answer) setDebut(true);
+    if (more.length) give([...gifts, ...more]);
+    if (written + letter === answer) writeTitle(false);
   }
   const label = course >= 0 ? '第' + numerals[course] + '章' : group.title;
   const pageProps = { book, dict, start, patch };
@@ -322,7 +322,6 @@ function App() {
                 <button key={title} aria-current={active === i ? 'page' : undefined} onClick={() => go(i)}>
                   <Icon />
                   {title}
-                  {i === 6 && stats.pending.length > 0 && <span className="due-dot" aria-hidden="true" />}
                   {i === 4 && due.length > 0 && (
                     <span className="due-dot" aria-label={due.length + ' 字待复习'} />
                   )}
@@ -376,6 +375,7 @@ function App() {
         {active === 6 && (
           <Gallery
             stats={stats}
+            reflections={book.reflections}
             tab={galleryTab}
             change={turnPage}
             start={start}
@@ -477,7 +477,7 @@ function App() {
             target="_blank"
             rel="noreferrer"
           >
-            拾字 v2.3 · 查看开源项目
+            拾字 v2.4 · 查看开源项目
           </a>
         </Sheet>
       )}
@@ -558,19 +558,16 @@ function App() {
             start(g, i);
           }}
         >
-          <Received works={gifts} view={chooseArt} stats={stats} />
+          <Received works={gifts} view={chooseArt} />
         </Award>
       )}
       {reward === null && gifts.length > 0 && (
-        <Sheet title="新得画卷" close={dismiss} wide>
+        <Sheet title="新画入藏" close={dismiss} wide>
           <div className="award art-award">
             <h2>
-              {gifts.every((w) => stats.opened.has(w.id))
-                ? '题名已成，画入藏阁'
-                : '新得 ' + gifts.length + ' 幅画卷'}
-              <i>{gifts.every((w) => stats.opened.has(w.id)) ? '入藏' : '得卷'}</i>
+              已写 {stats.count} 字，新藏 {gifts.length} 幅画<i>入藏</i>
             </h2>
-            <Received works={gifts} view={chooseArt} stats={stats} />
+            <Received works={gifts} view={chooseArt} />
             <div className="art-tools">
               <button className="link" onClick={openCollection}>
                 查看藏画阁
@@ -588,27 +585,35 @@ function App() {
           </div>
         </Sheet>
       )}
-      {viewing && stats.pending.includes(viewing) && (
-        <Inscription
-          work={viewing}
-          written={book.signatures?.[viewing.id] || ''}
-          settings={settings}
-          dict={dict}
-          close={() => viewArt(undefined)}
-          sign={(letter) => inscribe(viewing, letter)}
-        />
-      )}
       {viewing && stats.opened.has(viewing.id) && (
-        <ArtViewer
-          debut={debut}
-          work={viewing}
-          close={() => viewArt(undefined)}
-          onPractice={() => {
-            const note = viewing.title + '。' + viewing.note;
-            setFocus(false);
-            start({ title: '画中练字', chars: clean(note, dict).slice(0, 10), note });
-          }}
-        />
+        <>
+          <ArtViewer
+            debut={gifts.includes(viewing)}
+            work={viewing}
+            close={() => viewArt(undefined)}
+            onTitle={() => writeTitle(true)}
+            titleStarted={!!remainingTitle(viewing, book.signatures)}
+            reflection={book.reflections?.[viewing.id] || ''}
+            onReflect={(text) => patch({ reflections: { ...book.reflections, [viewing.id]: text } })}
+            canSave={canSave}
+            canPractice={!!clean(book.reflections?.[viewing.id] || '', dict)}
+            onPractice={(text) => {
+              const note = text || viewing.title + '。' + viewing.note;
+              setFocus(false);
+              start({ title: '画中练字', chars: clean(note, dict).slice(0, 10), note });
+            }}
+          />
+          {writingTitle && (
+            <Inscription
+              work={viewing}
+              written={remainingTitle(viewing, book.signatures)}
+              settings={settings}
+              dict={dict}
+              close={() => writeTitle(false)}
+              sign={(letter) => inscribe(viewing, letter)}
+            />
+          )}
+        </>
       )}
       {gain !== null && !notice && <Gain key={progress.count} index={gain} progress={progress} />}
       {notice && (

@@ -125,7 +125,7 @@ function Download({ job }: { job: Library }) {
           ? '下载全部笔顺约占 21 MB。下载完成后，可从同一入口离线练字。听写需要设备提供中文语音。'
           : '平时只缓存看过的图片。下载全部 ' +
             works.length +
-            ' 幅画和缩略图约占 38 MB。若要离线题名开卷，请一并下载离线字库。'}
+            ' 幅画和缩略图约占 38 MB。导赏文字随应用保存，离线练字还需下载字库。'}
       </p>
       {available === false ? (
         <p className="transfer-warning">离线存储不可用，仍可在线{activity}。</p>
