@@ -13,10 +13,12 @@ import {
   Check,
   Layers,
   Mountain,
+  Images,
 } from 'lucide-react';
 import {
   cardFor,
   common,
+  clean,
   completed,
   courses,
   dictationText,
@@ -48,6 +50,12 @@ import { Atlas, Award, Gain } from './Atlas';
 import { Opening, shouldOpen } from './Opening';
 import { numerals } from './landscape';
 import './atlas.css';
+import { Gallery, Received, PrizeLink } from './Gallery';
+import { ArtViewer } from './ArtViewer';
+import { type Artwork } from './data/artworks';
+import { rewards, received, readings } from './rewards';
+import { freshGroup } from './collection';
+import './gallery.css';
 
 const lastView = 'shizi.last-view.2.1';
 function landingPage() {
@@ -65,6 +73,7 @@ const navigation = [
   ['语文练习', NotebookPen],
   ['练习记录', ChartNoAxesColumn],
   ['百字卷', Mountain],
+  ['藏画阁', Images],
 ] as const;
 function App() {
   const [book, save] = useState(getBook);
@@ -73,6 +82,10 @@ function App() {
   const [active, nav] = useState(landingPage);
   const [intro, showIntro] = useState(() => shouldOpen(book.calm));
   const [reward, award] = useState<number | null>(null);
+  const [viewing, viewArt] = useState<Artwork>();
+  const [gifts, give] = useState<Artwork[]>([]);
+  const [galleryTab, turnPage] = useState(0);
+  const stats = useMemo(() => rewards(book.journal), [book.journal]);
   const [gain, showGain] = useState<number | null>(null);
   const gainTimer = useRef(0);
   const progress = useMemo(() => journey(book.journal, courses), [book.journal]);
@@ -102,12 +115,24 @@ function App() {
   const course = courses.findIndex((g) => g.chars === group.chars && g.title === group.title);
   const high = common.findIndex((g) => g.chars === group.chars);
   const siblings = group.note ? book.custom.filter((g) => g.note === group.note) : [];
-  const sequence = siblings.length > 1 ? siblings : high >= 0 ? common : courses;
+  const poetry = readings.findIndex((groups) =>
+    groups.some((g) => g.title === group.title && g.chars === group.chars),
+  );
+  const verse = stats.volumes[poetry]?.chapters.find((c) => c.group.chars === group.chars);
+  const sequence =
+    poetry >= 0 ? readings[poetry] : siblings.length > 1 ? siblings : high >= 0 ? common : courses;
   const otherIndex = sequence.findIndex((g) => g.chars === group.chars);
   const legacy = /^高频字 (\d+)$/.exec(group.title);
-  const nextGroup = legacy
-    ? common[Number(legacy[1]) % common.length]
-    : sequence[(otherIndex + 1) % sequence.length];
+  const fresh = useMemo(() => {
+    const chars = freshGroup(book.journal, [...courses, ...common], stats.next || 10);
+    return courses.find((g) => g.chars === chars) || (chars ? { title: '拾画练习', chars } : undefined);
+  }, [book.journal, stats.next]);
+  const nextGroup =
+    fresh && (group.title === '拾画练习' || group.title === '画中练字')
+      ? fresh
+      : legacy
+        ? common[Number(legacy[1]) % common.length]
+        : sequence[(otherIndex + 1) % sequence.length];
   const paper = paperFor(book.paper);
   const due = useMemo(() => dueChars(book, date), [book.journal, book.review, date]);
   useEffect(() => {
@@ -185,10 +210,22 @@ function App() {
   const patch = (change: Partial<Book>) => save((b) => ({ ...b, ...change }));
   function credit(result: Mode | 'miss') {
     setDate(today());
-    save((b) => record(b, char, result));
+    const updated = record(book, char, result);
+    save(updated);
     if (result === 'miss') return false;
+    const after = rewards(updated.journal);
+    const won = received(stats, after);
+    if (won.length) {
+      give(won);
+      showGain(null);
+      notify('');
+    }
     const i = progress.chapters.findIndex((c) => c.group.chars.includes(char) && !c.done.includes(char));
-    if (i < 0) return false;
+    if (i < 0) {
+      if (!won.length && after.count > stats.count && after.next)
+        toast('累计 ' + after.count + ' 字 · 再写 ' + after.next + ' 个新字收画');
+      return won.length > 0;
+    }
     clearTimeout(gainTimer.current);
     const c = progress.chapters[i];
     if (c.count + 1 === c.total) {
@@ -196,6 +233,7 @@ function App() {
       award(i);
       return true;
     }
+    if (won.length) return true;
     showGain(i);
     gainTimer.current = window.setTimeout(() => showGain(null), 2100);
     return false;
@@ -203,6 +241,8 @@ function App() {
   function go(id: number, section = 0) {
     notify('');
     award(null);
+    give([]);
+    viewArt(undefined);
     read(undefined);
     window.speechSynthesis?.cancel();
     open(null);
@@ -214,6 +254,8 @@ function App() {
   function start(g: Group, i = 0, m: Mode = 'trace') {
     notify('');
     award(null);
+    give([]);
+    viewArt(undefined);
     read(undefined);
     window.speechSynthesis?.cancel();
     patch({ group: g, index: i, mode: m });
@@ -227,6 +269,20 @@ function App() {
     if (index === group.chars.length - 1) open('summary');
     else start(group, index + 1, mode);
   }
+  function dismiss() {
+    award(null);
+    give([]);
+    if (mode !== 'trace') next();
+  }
+  function startFresh() {
+    setFocus(false);
+    if (fresh) start(fresh);
+    else go(1, 1);
+  }
+  function openCollection() {
+    turnPage(0);
+    go(6);
+  }
   const label = course >= 0 ? '第' + numerals[course] + '章' : group.title;
   const pageProps = { book, dict, start, patch };
   return (
@@ -239,7 +295,7 @@ function App() {
             拾字
           </button>
           <nav aria-label="主导航">
-            {[5, 0, 1, 2, 3, 4].map((i) => {
+            {[5, 6, 0, 1, 2, 3, 4].map((i) => {
               const [title, Icon] = navigation[i];
               return (
                 <button key={title} aria-current={active === i ? 'page' : undefined} onClick={() => go(i)}>
@@ -292,6 +348,17 @@ function App() {
             initial={course >= 0 && !progress.chapters[course].complete ? course : progress.next}
             start={(g, i) => start(g, i)}
             opening={() => showIntro(true)}
+            nextReward={<PrizeLink stats={stats} open={openCollection} />}
+          />
+        )}
+        {active === 6 && (
+          <Gallery
+            stats={stats}
+            tab={galleryTab}
+            change={turnPage}
+            start={start}
+            practice={startFresh}
+            view={viewArt}
           />
         )}
         {active === 0 && (
@@ -326,9 +393,9 @@ function App() {
                     }}
                   >
                     {mode === 'dictate' ? <small>{i + 1}</small> : c}
-                    {(course >= 0 ? progress.chapters[course].done.includes(c) : done.includes(c)) && (
-                      <Check size={12} />
-                    )}
+                    {(course >= 0
+                      ? progress.chapters[course].done.includes(c)
+                      : (verse?.done || done).includes(c)) && <Check size={12} />}
                   </button>
                 ))}
               </div>
@@ -388,7 +455,7 @@ function App() {
             target="_blank"
             rel="noreferrer"
           >
-            拾字 v2.1 · 查看开源项目
+            拾字 v2.2 · 查看开源项目
           </a>
         </Sheet>
       )}
@@ -428,7 +495,18 @@ function App() {
                 <Mountain size={18} /> 百字卷 · 本章累计 {progress.chapters[course].count} / 10 字
               </button>
             ) : (
-              <p className="muted">点选单字继续练习，或听写整组。</p>
+              <button
+                className="link"
+                onClick={() => {
+                  turnPage(poetry >= 0 ? poetry + 2 : 0);
+                  go(6);
+                }}
+              >
+                <Images size={18} />
+                {poetry >= 0
+                  ? '回到' + (poetry ? '宋词' : '唐诗') + '卷'
+                  : '藏画阁 · 已藏 ' + stats.total + ' 幅'}
+              </button>
             )}
             <div className="rating">
               <button className="soft" onClick={() => start(group, 0, 'dictate')}>
@@ -451,14 +529,50 @@ function App() {
         <Award
           progress={progress}
           index={reward}
-          close={() => {
-            award(null);
-            if (mode !== 'trace') next();
-          }}
+          close={dismiss}
           view={() => go(5)}
           start={(g, i) => {
             setFocus(false);
             start(g, i);
+          }}
+        >
+          <Received works={gifts} view={viewArt} />
+        </Award>
+      )}
+      {reward === null && gifts.length > 0 && (
+        <Sheet title="新画入藏" close={dismiss} wide>
+          <div className="award art-award">
+            <h2>
+              已写 {stats.count} 字，
+              {gifts.length > 1 ? '新得 ' + gifts.length + ' 幅画' : '收藏第 ' + stats.total + ' 幅画'}
+              <i>入藏</i>
+            </h2>
+            <Received works={gifts} view={viewArt} />
+            <div className="art-tools">
+              <button className="link" onClick={openCollection}>
+                查看藏画阁
+              </button>
+              <button
+                className="primary"
+                onClick={() => {
+                  give([]);
+                  next();
+                }}
+              >
+                继续练习
+              </button>
+            </div>
+          </div>
+        </Sheet>
+      )}
+      {viewing && (
+        <ArtViewer
+          work={viewing}
+          close={() => viewArt(undefined)}
+          onPractice={() => {
+            const note = viewing.title + '。' + viewing.note;
+            setFocus(false);
+            start({ title: '画中练字', chars: clean(note, dict).slice(0, 10), note });
           }}
         />
       )}

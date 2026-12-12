@@ -1,6 +1,7 @@
 const staticFiles = __ASSET_LIST__;
 const shell = __SHELL_VERSION__;
 const packs = 'shizi-packs-v1';
+const gallery = 'shizi-art-v1';
 const scope = self.registration.scope;
 const at = (path) => new URL(path, scope).href;
 const known = new Set(staticFiles.map(at));
@@ -29,14 +30,16 @@ self.addEventListener('fetch', (event) => {
   url.search = '';
   const key = url.href === scope ? at('index.html') : url.href;
   const isData = data.has(key);
-  if (!known.has(key) && !isData) return;
+  const isArt = /^art\/(?:thumb\/)?[a-z0-9.-]+\.webp$/i.test(key.slice(scope.length));
+  if (!known.has(key) && !isData && !isArt) return;
   event.respondWith(
     (async () => {
-      const cache = await caches.open(isData ? packs : shell);
+      const cache = await caches.open(isData ? packs : isArt ? gallery : shell);
       const result = await cache.match(key);
       if (result) return result;
       const r = await fetch(req);
-      if (r.ok && (!isData || r.headers.get('content-type')?.includes('json'))) {
+      const type = isData ? 'json' : isArt ? 'image/webp' : null;
+      if (r.ok && (!type || r.headers.get('content-type')?.includes(type))) {
         try {
           await cache.put(key, r.clone());
         } catch {

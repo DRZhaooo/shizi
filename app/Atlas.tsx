@@ -1,4 +1,4 @@
-import { useId, useState, useRef, type CSSProperties } from 'react';
+import { useId, useState, useRef, type ReactNode, type CSSProperties } from 'react';
 import { ArrowRight, Check, CirclePlay, Download, Eye, EyeOff, Feather } from 'lucide-react';
 import { type Group } from './model';
 import type { journey } from './journey';
@@ -132,11 +132,13 @@ export function Atlas({
   initial,
   start,
   opening,
+  nextReward,
 }: {
   progress: Progress;
   initial: number;
   start: Start;
   opening: () => void;
+  nextReward: ReactNode;
 }) {
   const roll = useRef<HTMLDivElement>(null);
   const [selected, set] = useState(initial);
@@ -161,7 +163,7 @@ export function Atlas({
         <div className="scroll-title">
           <h1>百字山水卷</h1>
           <i>十景</i>
-          <p>{all ? '十章已成，百字入画。' : '点画面选章。每写完一个新字，就添一笔颜色。'}</p>
+          <p>{nextReward}</p>
         </div>
         <div className="art-tools">
           <button className="link" onClick={opening}>
@@ -262,12 +264,14 @@ export function Award({
   start,
   view,
   close,
+  children,
 }: {
   progress: Progress;
   index: number;
   start: Start;
   view: () => void;
   close: () => void;
+  children: ReactNode;
 }) {
   const complete = progress.count === progress.total;
   const next = progress.chapters[progress.next];
@@ -283,6 +287,7 @@ export function Award({
         <div className="award-line">
           已拼好 {progress.finished} / {scenes.length} 章　·　{progress.count} / {progress.total} 字
         </div>
+        {children}
         <div className="art-tools">
           {complete ? (
             <SavePainting />

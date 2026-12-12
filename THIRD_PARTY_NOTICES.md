@@ -19,6 +19,12 @@
 - **选词工具**为 Peter Olson 的 [chinese-lexicon](https://github.com/peterolson/chinese-lexicon) 1.0.43。该工具在数据准备阶段运行，软件包声明使用 [ISC 许可](https://opensource.org/license/isc)。词典内容按上述 CC-CEDICT 条款处理。
 - **候选词筛选**参考该工具整合的词频和分级信息。上游列出的统计来源包括 [北京语言大学 BCC 语料库](https://bcc.blcu.edu.cn/)、[Cai 与 Brysbaert 的 SUBTLEX-CH](https://doi.org/10.1371/journal.pone.0010729)、[Jun Da 的汉字频率研究](https://lingua.mtsu.edu/chinese-computing/) 与 [Unicode Unihan](https://www.unicode.org/charts/unihan.html)。拾字不附带这些原始语料、频率数值或排名表。使用原表请查看各自的条款，包括 [Jun Da 的版权说明](https://lingua.mtsu.edu/chinese-computing/copyright.html)。
 
+## 藏画阁与诗词
+
+[古画图录](ARTWORKS.md) 逐件列出来源、署名、馆藏与使用标记，构建时同步到 `art/credits.md`。请随画库保留图录。克利夫兰艺术博物馆的图像使用馆方 [CC0 开放资源](https://www.clevelandart.org/open-access)。其他古画的文件页和公有领域标记见图录里的维基共享资源链接。
+
+[唐诗与宋词节选](app/data/poems.ts) 来自公有领域的古典作品，按通行简体字形整理。各篇注释中列有查阅链接。练习提示和赏读文字由项目编写。
+
 ## 前端依赖与插画
 
 | 组件 | 用途 | 许可 |
@@ -28,4 +34,4 @@
 
 [构建脚本](scripts/bundle-pages.mjs) 将所用版本的依赖许可全文写入静态站的 `licenses.txt`。具体依赖版本见 [package-lock.json](package-lock.json)。
 
-山水插画由 AI 为拾字生成，保存为 WebP。对这些插画中项目方有权许可的部分，沿用项目 MIT 许可。界面调用设备字体和系统语音，项目未打包系统字库或语音文件。
+百字卷和四时画笺的山水插画由 AI 为拾字生成，保存为 WebP。对这些插画中项目方有权许可的部分，沿用项目 MIT 许可。界面调用设备字体和系统语音，项目未打包系统字库或语音文件。

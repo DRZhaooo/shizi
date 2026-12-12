@@ -22,6 +22,7 @@ const sw = readFileSync('scripts/worker.js', 'utf8')
   .replace('__SHELL_VERSION__', JSON.stringify('shizi-shell-' + hash));
 writeFileSync('dist/sw.js', sw);
 writeFileSync('dist/.nojekyll', '');
+writeFileSync('dist/art/credits.md', readFileSync('ARTWORKS.md'));
 const licenses = ['react', 'react-dom', 'scheduler', 'lucide-react']
   .map((name) => name + '\n' + readFileSync('node_modules/' + name + '/LICENSE', 'utf8'))
   .join('\n\n');

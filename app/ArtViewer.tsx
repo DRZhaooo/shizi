@@ -1,0 +1,367 @@
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { Download, ExternalLink, Feather, Maximize, Minus, Pause, Play, Plus, X } from 'lucide-react';
+import type { Artwork } from './data/artworks';
+import './art-viewer.css';
+
+type Point = { x: number; y: number };
+type Camera = Point & { scale: number };
+type Area = { width: number; height: number };
+type Props = { work: Artwork; close: () => void; onPractice: () => void };
+
+const clamp = (v: number, low: number, high: number) => Math.max(low, Math.min(high, v));
+const center = (a: Point, b: Point) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
+const local = (el: Element, p: Pick<MouseEvent, 'clientX' | 'clientY'>) => {
+  const bounds = el.getBoundingClientRect();
+  return { x: p.clientX - bounds.left, y: p.clientY - bounds.top };
+};
+
+// Use CSS pixels for the camera. A short axis stays centered even while
+// the longer one is being panned, and no drag can lose the painting.
+function framing(work: Artwork, box: Area) {
+  const fit = Math.min(box.width / work.width, box.height / work.height);
+  // Keep controls stable across orientation changes. Their own height
+  // must not feed back into the decision to display the navigation strip.
+  const panorama = work.width / work.height >= 2.3;
+  const start = panorama ? Math.max(box.height / work.height, fit * 1.32) : fit;
+  const max = Math.max(fit * 5, start * 2.5);
+  const limit = (offset: number, excess: number) => (excess > 0 ? clamp(offset, -excess, 0) : -excess / 2);
+  const contain = ({ scale, x, y }: Camera): Camera => {
+    scale = clamp(scale, fit, max);
+    return {
+      scale,
+      x: limit(x, work.width * scale - box.width),
+      y: limit(y, work.height * scale - box.height),
+    };
+  };
+  return { fit, max, start, panorama, contain };
+}
+
+export function ArtViewer(props: Props) {
+  return <Exhibition key={props.work.id} {...props} />;
+}
+
+function Exhibition({ work, close, onPractice }: Props) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  const pointers = useRef(new Map<number, Point>());
+  const [box, measure] = useState<Area>({ width: 1, height: 1 });
+  const [frame, render] = useState<Camera>({ x: 0, y: 0, scale: 1 / work.width });
+  const current = useRef(frame);
+  const [playing, play] = useState(false);
+  const [loading, load] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [trial, retry] = useState(0);
+  const image = './art/' + work.id + '.webp';
+  const { fit, max, start, panorama, contain } = framing(work, box);
+  const width = frame.scale * work.width;
+  const height = frame.scale * work.height;
+  const ready = loading === 'ready';
+  const cx = { x: box.width / 2, y: box.height / 2 };
+
+  function move(camera: Camera) {
+    current.current = camera;
+    render(camera);
+  }
+
+  useLayoutEffect(() => {
+    const root = dialog.current!;
+    const surface = stage.current!;
+    root.showModal();
+    const resize = () => {
+      const bounds = { width: surface.clientWidth, height: surface.clientHeight };
+      if (!bounds.width || !bounds.height) return;
+      const view = framing(work, bounds);
+      play(false);
+      pointers.current.clear();
+      measure(bounds);
+      move(
+        view.contain({ scale: view.start, x: -Infinity, y: (bounds.height - work.height * view.start) / 2 }),
+      );
+    };
+    resize();
+    const observer = new ResizeObserver(resize);
+    observer.observe(surface);
+    return () => {
+      observer.disconnect();
+      root.close();
+    };
+  }, [work]);
+
+  // Keep the point between two fingers anchored to the same brush mark.
+  function zoom(factor: number, anchor = cx, target = anchor) {
+    play(false);
+    const v = current.current;
+    if (!v.scale) return;
+    const scale = clamp(factor * v.scale, fit, max);
+    move(
+      contain({
+        scale,
+        x: target.x - ((anchor.x - v.x) * scale) / v.scale,
+        y: target.y - ((anchor.y - v.y) * scale) / v.scale,
+      }),
+    );
+  }
+  function drag(dx: number, dy: number) {
+    play(false);
+    const v = current.current;
+    move(contain({ ...v, x: v.x + dx, y: v.y + dy }));
+  }
+  function pointerDown(e: PointerEvent<HTMLDivElement>) {
+    if (!ready || e.button !== 0 || pointers.current.size >= 2) return;
+    play(false);
+    e.currentTarget.setPointerCapture(e.pointerId);
+    pointers.current.set(e.pointerId, local(e.currentTarget, e));
+  }
+  function pointerMove(e: PointerEvent<HTMLDivElement>) {
+    const points = pointers.current;
+    const before = points.get(e.pointerId);
+    if (!before) return;
+    const now = local(e.currentTarget, e);
+    points.delete(e.pointerId);
+    const fixed = points.values().next().value;
+    if (fixed) {
+      const ratio = distance(fixed, now) / Math.max(1, distance(fixed, before));
+      zoom(ratio, center(fixed, before), center(fixed, now));
+    } else {
+      drag(now.x - before.x, now.y - before.y);
+    }
+    points.set(e.pointerId, now);
+  }
+  function release(e: PointerEvent<HTMLDivElement>) {
+    pointers.current.delete(e.pointerId);
+  }
+  useEffect(() => {
+    const surface = stage.current!;
+    const wheel = (e: WheelEvent) => {
+      e.preventDefault();
+      if (e.ctrlKey || e.metaKey) zoom(Math.exp(-e.deltaY * 0.01), local(surface, e));
+      else if (current.current.scale * work.height <= box.height + 1) drag(-(e.deltaX || e.deltaY), 0);
+      else drag(-e.deltaX, -e.deltaY);
+    };
+    surface.addEventListener('wheel', wheel, { passive: false });
+    return () => surface.removeEventListener('wheel', wheel);
+  }, [box, work]);
+
+  function toggleTour() {
+    if (!playing && (frame.x >= -1 || width <= box.width + 1)) {
+      move(contain({ scale: start, x: -Infinity, y: (box.height - work.height * start) / 2 }));
+    }
+    play(!playing);
+  }
+  useEffect(() => {
+    if (!playing) return;
+    let last = performance.now();
+    let raf = 0;
+    const tick = (time: number) => {
+      const camera = current.current;
+      const seconds = clamp(time - last, 0, 65) / 1000;
+      const x = Math.min(0, camera.x + seconds * clamp(box.width / 10, 55, 135));
+      move({ ...camera, x });
+      last = time;
+      if (x < 0) raf = requestAnimationFrame(tick);
+      else play(false);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [box, playing]);
+
+  function locate(e: PointerEvent<HTMLDivElement>) {
+    if (!ready) return;
+    if (e.type === 'pointerdown') e.currentTarget.setPointerCapture(e.pointerId);
+    if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+    const fraction = local(e.currentTarget, e).x / e.currentTarget.clientWidth;
+    play(false);
+    const scale = width <= box.width + 1 ? start : frame.scale;
+    move(
+      contain({
+        scale,
+        x: cx.x - fraction * scale * work.width,
+        y: scale === frame.scale ? frame.y : (box.height - work.height * scale) / 2,
+      }),
+    );
+  }
+  function keys(e: KeyboardEvent<HTMLElement>) {
+    if (!ready) return;
+    switch (e.key) {
+      case 'ArrowLeft':
+        drag(box.width * 0.22, 0);
+        break;
+      case 'ArrowRight':
+        drag(-box.width * 0.22, 0);
+        break;
+      case 'ArrowUp':
+        drag(0, box.height * 0.22);
+        break;
+      case 'ArrowDown':
+        drag(0, -box.height * 0.22);
+        break;
+      case 'Home':
+        drag(Infinity, 0);
+        break;
+      case 'End':
+        drag(-Infinity, 0);
+        break;
+      case '+':
+      case '=':
+        zoom(1.35);
+        break;
+      case '-':
+        zoom(1 / 1.35);
+        break;
+      default:
+        return;
+    }
+    e.preventDefault();
+  }
+
+  return (
+    <dialog
+      className="art-viewer"
+      ref={dialog}
+      aria-label={'赏画 · ' + work.title}
+      onCancel={close}
+      onKeyDown={keys}
+    >
+      <section className="av-top">
+        <span className="av-seal" aria-hidden="true">
+          拾字
+        </span>
+        <div>
+          <h2>{work.title}</h2>
+          <p>{[work.era, work.artist].filter(Boolean).join(' · ')}</p>
+        </div>
+        <button className="av-close" aria-label="关闭赏画" onClick={close}>
+          <X />
+        </button>
+      </section>
+      <section className="av-frame">
+        <div
+          ref={stage}
+          className="av-canvas"
+          data-pan={width > box.width + 1 || height > box.height + 1}
+          onPointerDown={pointerDown}
+          onPointerMove={pointerMove}
+          onPointerUp={release}
+          onPointerCancel={release}
+          onLostPointerCapture={release}
+          onDoubleClick={(e) =>
+            zoom(frame.scale > start + 0.001 ? start / frame.scale : 1.8, local(e.currentTarget, e))
+          }
+        >
+          <img
+            key={trial}
+            src={image}
+            alt={work.title}
+            draggable={false}
+            onLoad={() => load('ready')}
+            onError={() => load('error')}
+            style={{
+              width,
+              height,
+              transform: 'translate3d(' + frame.x + 'px,' + frame.y + 'px,0)',
+              opacity: ready ? 1 : 0,
+            }}
+          />
+          {!ready && (
+            <span role="status" className="av-loading">
+              {loading === 'loading' ? (
+                '正在展开画卷…'
+              ) : (
+                <>
+                  画作未能载入，请检查网络。
+                  <button
+                    onClick={() => {
+                      load('loading');
+                      retry((t) => t + 1);
+                    }}
+                  >
+                    重新载入
+                  </button>
+                </>
+              )}
+            </span>
+          )}
+        </div>
+      </section>
+      <section className="av-controls">
+        {panorama && (
+          <>
+            <button className="av-tour" onClick={toggleTour} disabled={!ready}>
+              {playing ? (
+                <>
+                  <Pause />
+                  暂停展卷
+                </>
+              ) : (
+                <>
+                  <Play />
+                  {frame.x < -1 && frame.x > box.width - width + 1 ? '继续展卷' : '自动展卷'}
+                </>
+              )}
+            </button>
+            <div
+              role="slider"
+              tabIndex={0}
+              className="av-track"
+              aria-label="长卷位置"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={width > box.width ? Math.round((100 * -frame.x) / (width - box.width)) : 0}
+              onPointerDown={locate}
+              onPointerMove={locate}
+            >
+              <span style={{ backgroundImage: 'url(' + image + ')' }}>
+                <i
+                  style={{
+                    left: Math.max(0, -frame.x / width) * 100 + '%',
+                    width: Math.min(1, box.width / width) * 100 + '%',
+                  }}
+                />
+              </span>
+            </div>
+          </>
+        )}
+        <div className="av-zoom">
+          <button
+            disabled={!ready || frame.scale <= fit + 0.0001}
+            aria-label="缩小"
+            onClick={() => zoom(1 / 1.35)}
+          >
+            <Minus />
+          </button>
+          <span>{Math.round((frame.scale / fit) * 100)}%</span>
+          <button
+            disabled={!ready || frame.scale >= max - 0.0001}
+            aria-label="放大"
+            onClick={() => zoom(1.35)}
+          >
+            <Plus />
+          </button>
+          <button disabled={!ready} onClick={() => zoom(fit / frame.scale)}>
+            <Maximize />
+            适屏
+          </button>
+        </div>
+      </section>
+      <section className="av-end">
+        <p>{work.note}</p>
+        <div className="av-actions">
+          <a href={work.source} target="_blank" rel="noopener noreferrer" title={work.museum}>
+            <ExternalLink />
+            来源
+          </a>
+          {ready && (
+            <a href={image} download={work.title + '.webp'}>
+              <Download />
+              保存画作
+            </a>
+          )}
+          <button onClick={onPractice}>
+            <Feather />
+            练画中字
+          </button>
+        </div>
+      </section>
+    </dialog>
+  );
+}

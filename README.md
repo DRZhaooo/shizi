@@ -20,6 +20,17 @@
 - **随时续练**　点「继续练习」会从本章第一个没写完的字开始。十字写齐，画里的一块拼图就会完整显色。邻接的两片都拼好后，接缝随之消失。写满百字即可保存一张带日期和印章的 2160 × 1120 长卷。
 - **开场与预览**　每天第一次打开播放水墨开场，可以跳过。点「重播开场」能再看一遍，「预览全卷」只预览成画，不影响进度。自动播放遵循设备设置与「四时画笺」里的「减少动态效果」开关。
 
+## 写十字，收一幅画
+
+[![藏画阁示例，已写 45 个不同的字](docs/gallery.webp)](https://drzhaooo.github.io/shizi/)
+
+进入 **藏画阁** 可翻阅 [112 幅古画](ARTWORKS.md)。点封面上的练习按钮，系统会从主题课与常用千字中挑出还没写过的字，补足距离下一幅画的差额。
+
+- **十字一画**　每写满 10 个不同的字收藏一幅画，首幅为赵佶《瑞鹤图》画心。总共十册，每册十幅。旧记录、自建字帖、诗词练习里的成功记录都算，跨日重练只算一次。
+- **百字长卷**　每满 100 字再得一卷。从《千里江山图》《清明上河图》到《水村图》，十幅长卷由右向左逐渐显色。入藏后点「自动展卷」，也可在底部缩览条上选位置，用两指缩放、一指拖动画面。
+- **唐诗卷和宋词卷**　每卷十篇节选，配有赏读和练字提示。写齐一卷中的所有字可收一幅题赠。两个入口的进度相通，例如在《春晓》中写过的「雨」，在其他诗句里也会点亮。
+- **练画中字**　每幅画有一个观察提示。看完画可直接用画名和提示中的字练习，还能查看馆藏或文件出处。画册亮起的日期来自本机练习日志。
+
 ## 从一句话开始
 
 1. 打开 **汉字库**，粘贴一句你常说的话，比如「我明天再给你回信」。点 **保存并练习**，拾字会把其中不重复的字分成每组最多十个。
@@ -46,7 +57,7 @@
 ## iPad、离线与进度
 
 - **打开**　用 Safari 访问[拾字](https://drzhaooo.github.io/shizi/)，可通过分享菜单添加到主屏幕。手指和鼠标都能写，使用 Apple Pencil 时可在设置里开启「仅用 Apple Pencil 书写」。压感取决于手写笔和浏览器。
-- **离线**　联网时在右上角 **练习设置** 点「下载离线字库」，等到显示下载完成。全部笔顺约占 21 MB。听写调用系统语音，离线朗读需要设备上有可用的中文语音。
+- **离线**　联网时在右上角 **练习设置** 点「下载离线字库」，等到显示下载完成。全部笔顺约占 21 MB。赏画时会缓存看过的图，也可点「下载离线画库」一次下载所有画作和缩略图，约 38 MB。听写调用系统语音，离线朗读需要设备上有可用的中文语音。
 - **保存**　进度、收藏、自建字帖、小测和草稿保存在当前浏览器。手写轨迹只在当前字的练习页面保留，换字或离开前可保存手写笺。应用没有账号、后台数据库或第三方统计。
 - **迁移**　建议固定从同一入口打开。换设备、换浏览器、改用主屏幕入口或清理网站数据前，先到 **练习设置 → 导出备份**，把 JSON 文件存好。在新入口「导入备份」并核对摘要，确认后会替换本机记录。不要将备份上传到公开仓库。
 - **升级**　v2 沿用 v1 的本机记录和备份格式。若仍显示旧界面，联网打开几秒，关闭页面后再打开。请保留网站数据。
@@ -64,7 +75,7 @@ npm run dev
 
 | 命令 | 用途 |
 | --- | --- |
-| `npm test` | 检查章节进度、笔顺判定、笔迹回放、知识卡与复习安排 |
+| `npm test` | 检查章节进度、藏画奖励、诗词、笔顺判定、笔迹回放、知识卡与复习安排 |
 | `npm run format:check` | 检查代码格式，使用 `npm run format` 整理 |
 | `npm run build` | 类型检查，生成静态站，核验离线资源、许可和全部笔画数据 |
 | `npm run preview` | 本地预览生产构建。开发模式不注册离线缓存 |
@@ -79,10 +90,11 @@ npm run dev
 ## 代码和数据
 
 - [章节进度](app/journey.ts) 直接从日志计算。[画卷](app/Atlas.tsx) 按字数揭开拼图，[开场动画](app/Opening.tsx) 在画布上模拟墨色渗入纸面的过程。
+- [藏画奖励](app/rewards.ts) 根据同一份练习记录计算。[诗词](app/data/poems.ts) 和 [图录](app/data/artworks.ts) 决定练习内容和入藏次序。新增藏品请保持原序，避免改变已获得的画作。
 - [手写输入](app/Ink.tsx) 把 Pointer Events 转成字形坐标。[笔迹](app/brush.ts) 根据压感绘制轮廓，[描红判断](app/stroke-check.ts) 比较等距采样后的轨迹。
 - [知识卡](app/data/knowledge.ts) 包含说明、例句、小测、解析与练习字。[复习计划](app/schedule.ts) 从本机日志推算，无需定时任务。
 - [字库生成脚本](scripts/prepare-writing-data.mjs) 生成轻量索引与 64 个笔画分包。[离线缓存](scripts/worker.js) 按需取用分包，或由用户一次下载全部。
 
-应用源码与原创课程采用 [MIT 许可](LICENSE)。字形与笔顺沿用 [Arphic Public License](public/writing-data/ARPHICPL.TXT)，索引与常用字词表数据按 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 共享。感谢 [Hanzi Writer Data](https://github.com/chanind/hanzi-writer-data)、[Make Me a Hanzi](https://github.com/skishore/makemeahanzi)、[CC-CEDICT](https://www.mdbg.net/chinese/dictionary?page=cc-cedict) 和 [cnchar](https://github.com/theajack/cnchar)。完整来源与再分发说明见[第三方许可](THIRD_PARTY_NOTICES.md)。
+应用源码与原创课程采用 [MIT 许可](LICENSE)。字形与笔顺沿用 [Arphic Public License](public/writing-data/ARPHICPL.TXT)，索引与常用字词表数据按 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 共享。感谢 [Hanzi Writer Data](https://github.com/chanind/hanzi-writer-data)、[Make Me a Hanzi](https://github.com/skishore/makemeahanzi)、[CC-CEDICT](https://www.mdbg.net/chinese/dictionary?page=cc-cedict) 和 [cnchar](https://github.com/theajack/cnchar)。古画来源和各自的使用标记见[古画图录](ARTWORKS.md)。完整来源与再分发说明见[第三方许可](THIRD_PARTY_NOTICES.md)。
 
 欢迎[反馈问题](https://github.com/DRZhaooo/shizi/issues)或[贡献一篇小课](CONTRIBUTING.md)。请使用虚构的练习记录和例句。

@@ -1,0 +1,401 @@
+/* A dark silk mount around the paper. The artwork remains unobstructed. */
+dialog.art-viewer[open] {
+  --av-brass: #e9cf9b;
+  --av-rule: #c2ad7b4a;
+  --av-edge: clamp(14px, 3.5vw, 64px);
+  --av-width: min(100%, 1550px);
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+  width: 100vw;
+  height: 100dvh;
+  max-height: none;
+  max-width: none;
+  border: 0;
+  border-radius: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  align-content: stretch;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background:
+    repeating-linear-gradient(88deg, #a8bc9705 0 1px, transparent 1px 4px),
+    repeating-linear-gradient(4deg, #fff1c204 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at 54% 40%, #314b42, #172f2b 69%, #112725);
+  color: #fff8e9;
+  isolation: isolate;
+  animation: none !important;
+}
+dialog.art-viewer::backdrop {
+  background: #142824;
+  backdrop-filter: none;
+}
+.art-viewer :is(button, a) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  color: inherit;
+  text-decoration: none;
+  border-radius: 100px;
+  font-weight: 500;
+  min-height: 44px;
+  min-width: 44px;
+  white-space: nowrap;
+  transition: background 0.15s ease-in-out;
+}
+.art-viewer :is(button, a) svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.65;
+}
+.art-viewer :is(button, a, [role='slider']):focus-visible {
+  outline: 2px solid var(--av-brass);
+  outline-offset: 1px;
+}
+.art-viewer button:disabled {
+  opacity: 0.4;
+}
+.art-viewer :is(.av-top, .av-controls, .av-end) {
+  display: flex;
+  align-items: center;
+  justify-self: center;
+  gap: clamp(12px, 2vw, 35px);
+  width: var(--av-width);
+  padding-inline: var(--av-edge);
+}
+.av-top {
+  padding-block: clamp(14px, 2.65dvh, 32px);
+}
+.av-seal {
+  align-self: center;
+  writing-mode: vertical-rl;
+  transform: rotate(-5deg);
+  background: #aa4936;
+  outline: 1px solid #ce7963;
+  outline-offset: 2px;
+  color: #fff4d8;
+  font: 600 1rem var(--kai);
+  letter-spacing: 0.08em;
+  padding: 6px 3px;
+  border-radius: 3px;
+}
+.av-top > div {
+  min-width: 0;
+}
+.av-top h2 {
+  font: 600 clamp(1.32rem, 2.7vw, 1.88rem) / 1.32 var(--song);
+  letter-spacing: 0.065em;
+  text-wrap: pretty;
+}
+.av-top p {
+  margin-top: 3px;
+  color: var(--av-brass);
+  letter-spacing: 0.08em;
+  font-size: 0.92rem;
+}
+.av-top .av-close {
+  margin-left: auto;
+  border: 1px solid var(--av-rule);
+  background: #ffffff06;
+  flex: none;
+}
+.av-top .av-close svg {
+  width: 22px;
+  height: 22px;
+}
+.av-frame {
+  position: relative;
+  display: flex;
+  min-height: 0;
+  margin-inline: var(--av-edge);
+  padding: clamp(6px, 1.1vw, 16px);
+  border-block: 1px solid var(--av-rule);
+  background: #091e1b4d;
+  box-shadow: inset 0 0 24px #041b143a;
+}
+.av-frame:before,
+.av-frame:after {
+  content: '';
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 3px;
+  pointer-events: none;
+  background: linear-gradient(#d2b47d 0 2%, #786a4d 4%, #a09166 97%, #dbbd8a 99%);
+}
+.av-frame:before {
+  left: 0;
+}
+.av-frame:after {
+  right: 0;
+}
+.av-canvas {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: none;
+}
+.av-canvas[data-pan='true'] {
+  cursor: grab;
+}
+.av-canvas[data-pan='true']:active {
+  cursor: grabbing;
+}
+.av-canvas img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  max-width: none;
+  max-height: none;
+  pointer-events: none;
+  box-shadow: 0 6px 24px #08141153;
+  transition: opacity 0.35s;
+}
+.av-loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  font-family: var(--song);
+  color: #ead6af;
+}
+.av-loading button {
+  text-decoration: underline;
+}
+.av-controls {
+  justify-content: center;
+  padding-block: clamp(8px, 1.6dvh, 18px);
+  font-size: 0.92rem;
+}
+.av-controls .av-tour {
+  padding-inline: 12px;
+  color: var(--av-brass);
+  border: 1px solid var(--av-rule);
+}
+.av-tour svg {
+  fill: currentColor;
+  width: 14px;
+}
+.av-track {
+  position: relative;
+  flex: 1;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.av-track > span {
+  position: relative;
+  display: block;
+  height: 31px;
+  width: 100%;
+  background-position: center;
+  background-size: cover;
+  overflow: hidden;
+  border-radius: 4px;
+}
+.av-track i {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  border-radius: 3px;
+  box-shadow:
+    inset 0 0 0 2px #fff7d9,
+    0 0 0 2500px #102b26a8;
+  cursor: ew-resize;
+}
+.av-zoom,
+.av-actions {
+  display: flex;
+  align-items: center;
+}
+.av-zoom span {
+  font: 400 0.88rem system-ui;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  min-width: 47px;
+  color: #f4eddc;
+}
+.av-zoom button:last-child {
+  padding-inline: 12px;
+}
+.av-end {
+  position: relative;
+  justify-content: space-between;
+  padding-block: clamp(14px, 2.3dvh, 26px);
+}
+.av-end::before {
+  content: '';
+  position: absolute;
+  height: 1px;
+  background: var(--av-rule);
+  inset: 0 var(--av-edge) auto;
+}
+.av-end p {
+  font: 400 clamp(1rem, 1.75vw, 1.16rem) / 1.65 var(--song);
+  color: #f3ead9;
+  text-wrap: pretty;
+}
+.av-actions {
+  gap: 10px;
+  flex: none;
+  font-size: 0.94rem;
+}
+.av-actions a {
+  color: #ded5c1;
+  padding-inline: 9px;
+}
+.av-actions button {
+  padding: 0 22px;
+  color: #1e372f;
+  background: #f3e4be;
+  font-weight: 600;
+}
+@media (hover: hover) {
+  .art-viewer :is(button:enabled, a):hover {
+    background: #fff1d816;
+  }
+  .av-actions button:enabled:hover {
+    background: #fff5dc;
+  }
+}
+@media (max-width: 770px) {
+  .av-top h2 {
+    font-size: 1.28rem;
+  }
+  .av-top p {
+    font-size: 0.85rem;
+    letter-spacing: 0.03em;
+  }
+  .av-top {
+    padding-block: 15px;
+  }
+  .av-frame {
+    margin-inline: 10px;
+    padding: 4px;
+  }
+  .art-viewer .av-end {
+    display: grid;
+    gap: 10px;
+    padding-block: 13px;
+  }
+  .av-actions {
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .av-end p {
+    font-size: 1rem;
+    line-height: 1.5;
+  }
+  .av-actions button {
+    padding-inline: 16px;
+  }
+}
+@media (max-width: 600px) {
+  .art-viewer .av-controls {
+    flex-wrap: wrap;
+    row-gap: 0;
+    column-gap: 3px;
+    justify-content: space-between;
+    padding-block: 6px;
+  }
+  .av-controls .av-track {
+    flex-basis: 100%;
+    order: -1;
+  }
+  .av-zoom:only-child {
+    margin: auto;
+  }
+  .art-viewer :is(.av-actions, .av-controls) :is(button, a) {
+    font-size: 0.85rem;
+    gap: 5px;
+  }
+  .av-controls .av-tour,
+  .av-zoom button:last-child {
+    padding-inline: 9px;
+  }
+  .av-actions a {
+    padding-inline: 6px;
+  }
+  .av-seal {
+    font-size: 0.86rem;
+  }
+}
+@media (max-width: 368px) {
+  .art-viewer[open] {
+    --av-edge: 10px;
+  }
+  .art-viewer :is(.av-actions, .av-controls) :is(button, a) {
+    font-size: 0.79rem;
+    gap: 3px;
+  }
+  .av-zoom span {
+    font-size: 0.73rem;
+    min-width: 36px;
+  }
+  .av-zoom button:last-child,
+  .av-controls .av-tour,
+  .av-actions button {
+    padding-inline: 7px;
+  }
+}
+@media (max-height: 550px) and (orientation: landscape) {
+  .av-top {
+    padding-block: 6px;
+  }
+  .av-top h2 {
+    font-size: 1.06rem;
+  }
+  .av-top p {
+    font-size: 0.79rem;
+  }
+  .av-top h2,
+  .av-top p {
+    display: inline;
+    margin-right: 10px;
+  }
+  .av-seal {
+    font-size: 0.8rem;
+    padding: 3px 2px;
+  }
+  .art-viewer .av-controls {
+    padding-block: 4px;
+  }
+  .art-viewer .av-end {
+    display: flex;
+    padding-block: 5px;
+  }
+  .av-end p {
+    font-size: 0.84rem;
+    line-height: 1.4;
+    max-height: 3.2em;
+    overflow: auto;
+  }
+  .av-actions {
+    font-size: 0.8rem;
+  }
+  .av-actions button {
+    padding-inline: 11px;
+  }
+  .av-actions a {
+    padding-inline: 4px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .art-viewer * {
+    transition: none !important;
+  }
+}

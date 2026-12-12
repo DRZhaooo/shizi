@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
 import { Script } from 'node:vm';
+import { paintings, masterpieces, dedications } from '../app/data/artworks.ts';
+import { readdirSync } from 'node:fs';
 
 const read = (path) => readFileSync('dist/' + path, 'utf8');
 const html = read('index.html');
@@ -40,3 +42,20 @@ for (let i = 0; i < 64; i++) {
 }
 assert.equal(seen.size, Object.keys(index).length);
 console.log('Verified offline shell, licenses and ' + seen.size + ' glyphs (' + strokes + ' strokes).');
+const works = [...paintings, ...masterpieces, ...dedications];
+const files = works.map((w) => w.id + '.webp');
+const credits = read('art/credits.md');
+assert.deepEqual(readdirSync('dist/art').sort(), [...files, 'credits.md', 'thumb'].sort());
+assert.deepEqual(readdirSync('dist/art/thumb').sort(), files.sort());
+for (const work of works) {
+  assert.ok(credits.includes(work.source));
+  for (const prefix of ['', 'thumb/']) {
+    const path = 'art/' + prefix + work.id + '.webp';
+    const data = readFileSync('dist/' + path);
+    assert.equal(data.toString('ascii', 0, 4), 'RIFF', path);
+    assert.equal(data.readUInt32LE(4) + 8, data.length, path);
+    assert.equal(data.toString('ascii', 8, 12), 'WEBP', path);
+    assert.ok(!worker.includes(JSON.stringify(path)), path + ' should only load on demand');
+  }
+}
+console.log('Verified ' + works.length + ' artworks, thumbnails and credits.');

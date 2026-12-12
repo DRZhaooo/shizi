@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { CloudDownload, CheckCircle2 } from 'lucide-react';
+import { paintings, masterpieces, dedications } from './data/artworks';
 
 let ready: Promise<boolean> | undefined;
 export function registerOffline() {
@@ -13,33 +14,58 @@ export function registerOffline() {
     navigator.storage?.persist?.().catch(() => false);
   }
 }
-const packCount = 64;
-const pack = (n: number) => new URL('./writing-data/' + n + '.json', document.baseURI).href;
-const library = () => caches.open('shizi-packs-v1');
-let loading: Promise<void> | undefined;
-let count = 0;
-const listeners = new Set<() => void>();
-const signal = () => listeners.forEach((fn) => fn());
-async function cacheAll() {
-  const cache = await library();
-  const needed = new Set(Array.from({ length: packCount }, (_, i) => pack(i)));
-  for (const req of await cache.keys()) needed.delete(req.url);
-  count = packCount - needed.size;
-  const todo = Array.from(needed);
-  signal();
+// Keep the jobs outside the settings sheet so closing it doesn't stop a download.
+function library(name: string, paths: string[]) {
+  const urls = paths.map((path) => new URL(path, document.baseURI).href);
+  const listeners = new Set<() => void>();
+  return {
+    name,
+    urls,
+    listeners,
+    notify: () => listeners.forEach((fn) => fn()),
+    count: 0,
+    loading: false,
+    interrupted: false,
+  };
+}
+type Library = ReturnType<typeof library>;
+const writing = library(
+  'shizi-packs-v1',
+  Array.from({ length: 64 }, (_, i) => './writing-data/' + i + '.json'),
+);
+const works = [...paintings, ...masterpieces, ...dedications];
+const gallery = library(
+  'shizi-art-v1',
+  works.flatMap(({ id }) => ['./art/thumb/' + id + '.webp', './art/' + id + '.webp']),
+);
+
+async function inspect(job: Library) {
+  const cache = await caches.open(job.name);
+  const present = new Set((await cache.keys()).map((req) => req.url));
+  const todo = job.urls.filter((url) => !present.has(url));
+  return { cache, todo };
+}
+
+async function cacheAll(job: Library) {
+  const { cache, todo } = await inspect(job);
+  job.count = job.urls.length - todo.length;
+  job.notify();
   let failed = false;
   async function worker() {
     while (todo.length && !failed) {
-      const url = todo.pop()!;
+      const url = todo.shift()!;
       try {
-        // A successful request is persisted even on the first load before the worker claims the page.
+        // Bypass the worker here so a file only counts after a successful cache write.
         const res = await fetch(url, { cache: 'no-store' });
-        if (!res.ok || !res.headers.get('Content-Type')?.includes('json')) throw Error('download');
-        const part = await res.clone().json();
-        if (typeof part._notice !== 'string') throw Error('data');
+        const type = job === writing ? 'json' : 'image/webp';
+        if (!res.ok || !res.headers.get('Content-Type')?.includes(type)) throw Error('download');
+        if (job === writing) {
+          const part = await res.clone().json();
+          if (typeof part._notice !== 'string') throw Error('data');
+        }
         await cache.put(url, res);
-        count++;
-        signal();
+        job.count++;
+        job.notify();
       } catch {
         failed = true;
       }
@@ -48,20 +74,19 @@ async function cacheAll() {
   await Promise.all(Array.from({ length: 4 }, worker));
   if (failed) throw Error('interrupted');
 }
-let interrupted = false;
-export function Offline() {
+
+function Download({ job }: { job: Library }) {
   const [available, enable] = useState<boolean>();
   const [, tick] = useState(0);
   useEffect(() => {
     const refresh = () => tick((n) => n + 1);
-    listeners.add(refresh);
+    job.listeners.add(refresh);
     let mounted = true;
     async function check() {
       if (!(await ready)) throw Error();
-      if (!loading) {
-        const cache = await library();
-        const present = new Set((await cache.keys()).map((req) => req.url));
-        count = Array.from({ length: packCount }, (_, i) => pack(i)).filter((u) => present.has(u)).length;
+      if (!job.loading) {
+        const { todo } = await inspect(job);
+        if (mounted && !job.loading) job.count = job.urls.length - todo.length;
       }
       if (mounted) enable(true);
     }
@@ -70,52 +95,70 @@ export function Offline() {
     });
     return () => {
       mounted = false;
-      listeners.delete(refresh);
+      job.listeners.delete(refresh);
     };
-  }, []);
+  }, [job]);
   function download() {
-    if (loading) return;
-    interrupted = false;
+    if (job.loading) return;
+    job.loading = true;
+    job.interrupted = false;
     navigator.storage?.persist?.().catch(() => false);
-    loading = cacheAll()
+    void cacheAll(job)
       .catch(() => {
-        interrupted = true;
+        job.interrupted = true;
       })
       .finally(() => {
-        loading = undefined;
-        signal();
+        job.loading = false;
+        job.notify();
       });
-    signal();
+    job.notify();
   }
+  const { count, loading, interrupted, urls } = job;
+  const total = urls.length;
+  const label = job === writing ? '字库' : '画库';
+  const activity = job === writing ? '练字' : '赏画';
   return (
-    <section className="transfer" aria-label="离线字库">
-      <h3>离线字库</h3>
+    <section className="transfer" aria-label={'离线' + label}>
+      <h3>离线{label}</h3>
       <p className="muted">
-        下载全部笔顺约占 21 MB。下载完成后，可从同一入口离线练字。听写需要设备提供中文语音。
+        {job === writing
+          ? '下载全部笔顺约占 21 MB。下载完成后，可从同一入口离线练字。听写需要设备提供中文语音。'
+          : '平时只缓存看过的图片。下载全部 ' +
+            works.length +
+            ' 幅画和缩略图约占 38 MB，离线也能欣赏已入藏的画作。'}
       </p>
       {available === false ? (
-        <p className="transfer-warning">离线存储不可用，仍可在线练字。</p>
-      ) : count === packCount && available ? (
+        <p className="transfer-warning">离线存储不可用，仍可在线{activity}。</p>
+      ) : count === total && available ? (
         <p className="link" role="status">
-          <CheckCircle2 size={18} /> 字库已下载，可以离线练字
+          <CheckCircle2 size={18} /> {label}已下载，可以离线{activity}
         </p>
       ) : (
         <div className="transfer-buttons">
-          <button className="soft" disabled={!available || !!loading} onClick={download}>
+          <button className="soft" disabled={!available || loading} onClick={download}>
             <CloudDownload size={18} />
             {!available
               ? '准备中…'
               : loading
-                ? '正在下载 ' + count + ' / 64'
+                ? '正在下载 ' + count + ' / ' + total
                 : interrupted
                   ? '继续下载'
-                  : '下载离线字库'}
+                  : '下载离线' + label}
           </button>
         </div>
       )}
-      {interrupted && count < packCount && (
+      {interrupted && count < total && (
         <p className="transfer-warning">下载中断，请检查网络和剩余空间后继续。</p>
       )}
     </section>
+  );
+}
+
+export function Offline() {
+  return (
+    <>
+      <Download job={writing} />
+      <Download job={gallery} />
+    </>
   );
 }
