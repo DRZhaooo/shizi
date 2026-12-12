@@ -39,7 +39,7 @@ export function Papers({ book, patch }: { book: Book; patch: (p: Partial<Book>) 
         减少动态效果
         <i />
       </button>
-      <p className="muted">关闭飘落、盖章和切换动画，仍可主动播放笔顺与笔迹。</p>
+      <p className="muted">关闭自动开场、飘落、盖章和切换动画，仍可主动播放笔顺与笔迹。</p>
     </div>
   );
 }

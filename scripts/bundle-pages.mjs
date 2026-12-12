@@ -9,6 +9,7 @@ const files = [
   'spring.webp',
   'autumn.webp',
   'winter.webp',
+  'scroll.webp',
   'writing-data/index.json',
   'writing-data/credits.txt',
   ...readdirSync('dist/assets').map((name) => 'assets/' + name),

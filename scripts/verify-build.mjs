@@ -11,7 +11,7 @@ for (const [, url] of html.matchAll(/(?:src|href)="([^"]+)"/g)) {
   assert.ok(statSync('dist/' + url).isFile(), url);
   assert.ok(worker.includes(JSON.stringify(url.slice(2))), 'Missing offline asset: ' + url);
 }
-for (const name of ['spring', 'river', 'autumn', 'winter']) {
+for (const name of ['spring', 'river', 'autumn', 'winter', 'scroll']) {
   assert.ok(worker.includes(name + '.webp'));
 }
 for (const file of [

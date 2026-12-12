@@ -12,6 +12,7 @@ import {
   ScrollText,
   Check,
   Layers,
+  Mountain,
 } from 'lucide-react';
 import {
   cardFor,
@@ -42,6 +43,20 @@ import type { Article } from './data/knowledge';
 import { paperFor, Papers } from './Stationery';
 import { dueChars } from './schedule';
 import './studio.css';
+import { journey } from './journey';
+import { Atlas, Award, Gain } from './Atlas';
+import { Opening, shouldOpen } from './Opening';
+import { numerals } from './landscape';
+import './atlas.css';
+
+const lastView = 'shizi.last-view.2.1';
+function landingPage() {
+  try {
+    return localStorage.getItem(lastView) === 'practice' ? 0 : 5;
+  } catch {
+    return 5;
+  }
+}
 
 const navigation = [
   ['练字台', Feather],
@@ -49,12 +64,30 @@ const navigation = [
   ['知识库', ScrollText],
   ['语文练习', NotebookPen],
   ['练习记录', ChartNoAxesColumn],
+  ['百字卷', Mountain],
 ] as const;
 function App() {
   const [book, save] = useState(getBook);
   const [dict, load] = useState<Dictionary>();
   const [error, fail] = useState(false);
-  const [active, nav] = useState(0);
+  const [active, nav] = useState(landingPage);
+  const [intro, showIntro] = useState(() => shouldOpen(book.calm));
+  const [reward, award] = useState<number | null>(null);
+  const [gain, showGain] = useState<number | null>(null);
+  const gainTimer = useRef(0);
+  const progress = useMemo(() => journey(book.journal, courses), [book.journal]);
+  const opener = intro ? <Opening close={() => showIntro(false)} calm={book.calm} /> : null;
+  useEffect(() => {
+    if (active === 5 || active === 0) {
+      try {
+        localStorage.setItem(lastView, active === 5 ? 'atlas' : 'practice');
+      } catch {
+        /* Allow a session without storage. */
+      }
+    }
+    if (active !== 0) showGain(null);
+    return () => clearTimeout(gainTimer.current);
+  }, [active]);
   const [reading, read] = useState<Article>();
   const [focus, setFocus] = useState(false);
   const [modal, open] = useState<'groups' | 'settings' | 'summary' | 'papers' | null>(null);
@@ -131,24 +164,45 @@ function App() {
   const card = useMemo(() => (dict ? cardFor(char, dict, group) : null), [char, dict, group]);
   if (!dict || !card)
     return (
-      <div className="splash">
-        <img src="./mark.svg" alt="拾字" />
-        {error ? (
-          <>
-            <p>字库未能加载，请检查网络。</p>
-            <button className="primary" onClick={() => location.reload()}>
-              重新加载
-            </button>
-          </>
-        ) : (
-          '正在准备字帖…'
-        )}
-      </div>
+      <>
+        {opener}
+        <div className="splash">
+          <img src="./mark.svg" alt="拾字" />
+          {error ? (
+            <>
+              <p>字库未能加载，请检查网络。</p>
+              <button className="primary" onClick={() => location.reload()}>
+                重新加载
+              </button>
+            </>
+          ) : (
+            '正在准备字帖…'
+          )}
+        </div>
+      </>
     );
 
   const patch = (change: Partial<Book>) => save((b) => ({ ...b, ...change }));
+  function credit(result: Mode | 'miss') {
+    setDate(today());
+    save((b) => record(b, char, result));
+    if (result === 'miss') return false;
+    const i = progress.chapters.findIndex((c) => c.group.chars.includes(char) && !c.done.includes(char));
+    if (i < 0) return false;
+    clearTimeout(gainTimer.current);
+    const c = progress.chapters[i];
+    if (c.count + 1 === c.total) {
+      showGain(null);
+      award(i);
+      return true;
+    }
+    showGain(i);
+    gainTimer.current = window.setTimeout(() => showGain(null), 2100);
+    return false;
+  }
   function go(id: number, section = 0) {
     notify('');
+    award(null);
     read(undefined);
     window.speechSynthesis?.cancel();
     open(null);
@@ -159,6 +213,7 @@ function App() {
   }
   function start(g: Group, i = 0, m: Mode = 'trace') {
     notify('');
+    award(null);
     read(undefined);
     window.speechSynthesis?.cancel();
     patch({ group: g, index: i, mode: m });
@@ -172,26 +227,30 @@ function App() {
     if (index === group.chars.length - 1) open('summary');
     else start(group, index + 1, mode);
   }
-  const label = course >= 0 ? '第 ' + (course + 1) + ' 组' : group.title;
+  const label = course >= 0 ? '第' + numerals[course] + '章' : group.title;
   const pageProps = { book, dict, start, patch };
   return (
     <>
+      {opener}
       <header>
         <div className="bar wrap">
-          <button className="brand" onClick={() => go(0)} aria-label="拾字首页">
+          <button className="brand" onClick={() => go(5)} aria-label="拾字首页">
             <img src="./mark.svg" alt="" />
             拾字
           </button>
           <nav aria-label="主导航">
-            {navigation.map(([title, Icon], i) => (
-              <button key={title} aria-current={active === i ? 'page' : undefined} onClick={() => go(i)}>
-                <Icon />
-                {title}
-                {i === 4 && due.length > 0 && (
-                  <span className="due-dot" aria-label={due.length + ' 字待复习'} />
-                )}
-              </button>
-            ))}
+            {[5, 0, 1, 2, 3, 4].map((i) => {
+              const [title, Icon] = navigation[i];
+              return (
+                <button key={title} aria-current={active === i ? 'page' : undefined} onClick={() => go(i)}>
+                  <Icon />
+                  {title}
+                  {i === 4 && due.length > 0 && (
+                    <span className="due-dot" aria-label={due.length + ' 字待复习'} />
+                  )}
+                </button>
+              );
+            })}
           </nav>
           <div className="side-actions">
             <button
@@ -227,6 +286,14 @@ function App() {
       </header>
       {!canSave && <div className="alert">浏览器存储不可用，当前进度可能无法保留。</div>}
       <main className="wrap">
+        {active === 5 && (
+          <Atlas
+            progress={progress}
+            initial={course >= 0 && !progress.chapters[course].complete ? course : progress.next}
+            start={(g, i) => start(g, i)}
+            opening={() => showIntro(true)}
+          />
+        )}
         {active === 0 && (
           <>
             <section className="lesson" aria-label="本组汉字">
@@ -259,7 +326,9 @@ function App() {
                     }}
                   >
                     {mode === 'dictate' ? <small>{i + 1}</small> : c}
-                    {done.includes(c) && <Check size={12} />}
+                    {(course >= 0 ? progress.chapters[course].done.includes(c) : done.includes(c)) && (
+                      <Check size={12} />
+                    )}
                   </button>
                 ))}
               </div>
@@ -271,10 +340,7 @@ function App() {
             <Practice
               key={session}
               {...{ book, card, focus, setFocus, toast, speak, next, read }}
-              grade={(result) => {
-                setDate(today());
-                save((b) => record(b, char, result));
-              }}
+              grade={credit}
               star={() => {
                 const favorites = toggleItem(book.favorites, char);
                 patch({ favorites });
@@ -322,7 +388,7 @@ function App() {
             target="_blank"
             rel="noreferrer"
           >
-            拾字 v2.0 · 查看开源项目
+            拾字 v2.1 · 查看开源项目
           </a>
         </Sheet>
       )}
@@ -357,7 +423,13 @@ function App() {
                 </button>
               ))}
             </div>
-            <p className="muted">点选单字继续练习，或听写整组。</p>
+            {course >= 0 ? (
+              <button className="link" onClick={() => go(5)}>
+                <Mountain size={18} /> 百字卷 · 本章累计 {progress.chapters[course].count} / 10 字
+              </button>
+            ) : (
+              <p className="muted">点选单字继续练习，或听写整组。</p>
+            )}
             <div className="rating">
               <button className="soft" onClick={() => start(group, 0, 'dictate')}>
                 整组听写
@@ -375,6 +447,22 @@ function App() {
           </div>
         </Sheet>
       )}
+      {reward !== null && (
+        <Award
+          progress={progress}
+          index={reward}
+          close={() => {
+            award(null);
+            if (mode !== 'trace') next();
+          }}
+          view={() => go(5)}
+          start={(g, i) => {
+            setFocus(false);
+            start(g, i);
+          }}
+        />
+      )}
+      {gain !== null && !notice && <Gain key={progress.count} index={gain} progress={progress} />}
       {notice && (
         <div role="status" className="toast">
           {notice}

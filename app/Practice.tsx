@@ -44,7 +44,7 @@ type Props = {
   star: () => void;
   next: () => void;
   read: (a: Article) => void;
-  grade: (result: Mode | 'miss') => void;
+  grade: (result: Mode | 'miss') => boolean;
   speak: (s: string) => void;
   toast: (s: string) => void;
 };
@@ -175,8 +175,8 @@ export function Practice({
       toast('已加入复习本，可以再写一次');
       return;
     }
-    grade(mode === 'dictate' && !revealedBefore ? 'dictate' : 'copy');
-    turn();
+    const showingAward = grade(mode === 'dictate' && !revealedBefore ? 'dictate' : 'copy');
+    if (!showingAward) turn();
   };
   const mask = (s: string) => blanks(s, char);
   const status = () => {

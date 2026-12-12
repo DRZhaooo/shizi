@@ -2,15 +2,23 @@
 <h1 align="center">拾字 · 中文练习簿</h1>
 <p align="center">听得懂，说得出，读得顺，提笔却想不起那个字。每天用一句自己的话，把它写回来。</p>
 <p align="center">
-  <a href="https://drzhaooo.github.io/shizi/"><strong>打开练字台</strong></a>　·　
+  <a href="https://drzhaooo.github.io/shizi/"><strong>打开拾字</strong></a>　·　
   <a href="https://github.com/DRZhaooo/shizi/releases/latest">下载发布版</a>　·　
   <a href="CONTRIBUTING.md">参与改进</a>　·　
   <a href="THIRD_PARTY_NOTICES.md">字库与许可</a>
 </p>
 
-[![拾字实录，从“永”的笔顺演示、描红到手写笺与知识小课](docs/preview.webp)](https://drzhaooo.github.io/shizi/)
+[![百字山水卷，水墨开场和补完第一章的示例动画](docs/scroll-preview.webp)](https://drzhaooo.github.io/shizi/)
 
 **Shizi** is a handwriting notebook for Chinese speakers who want to write from memory. Practice by tracing, copying and dictation, then revisit the characters you found difficult. It runs in a browser, works offline after download, and needs no account.
+
+## 先写一章，拼一幅画
+
+打开 **百字卷**，点画中的一片或下方的章节。十章各有十个字，从第一章「山水自然」开始，山、川、风、雨会给江边的老松添上秋色。也可以先去「约见回信」，从约、请、等、见开始。
+
+- **给画上色**　描红完成，或临写、听写自评写对，每个新字点亮本章的十分之一。历史记录和其他入口练过的同一个字也算，重复练习不会多计。后来的错字留在复习本，已拼好的画面会保留。
+- **随时续练**　点「继续练习」会从本章第一个没写完的字开始。十字写齐，画里的一块拼图就会完整显色。邻接的两片都拼好后，接缝随之消失。写满百字即可保存一张带日期和印章的 2160 × 1120 长卷。
+- **开场与预览**　每天第一次打开播放水墨开场，可以跳过。点「重播开场」能再看一遍，「预览全卷」只预览成画，不影响进度。自动播放遵循设备设置与「四时画笺」里的「减少动态效果」开关。
 
 ## 从一句话开始
 
@@ -18,6 +26,8 @@
 2. 在 **练字台** 先描红。白点表示起笔处，点范字能拆开看每一笔。写完后点 **手写笺**，回看自己的笔迹，选一张山水画笺存成图片。
 3. 试试 **临写**，最后切到 **听写**，挡住范字，凭记忆写。核对时选「再练一次」会把这个字放进复习本。次日打开 **练习记录**，先把到期的字听写一遍。
 4. 想分清「在」和「再」，到 **知识库** 搜「在再」。读完例子、做一道小测，再把两个字连起来写。**语文练习** 还可以练习婉拒邀请、叙述经过、精简句子等六种日常表达。
+
+[观看笔顺演示、描红和手写笺的操作动画](docs/preview.webp)
 
 ## 可以练什么
 
@@ -54,7 +64,7 @@ npm run dev
 
 | 命令 | 用途 |
 | --- | --- |
-| `npm test` | 检查笔顺判定、笔迹回放、知识卡与复习安排 |
+| `npm test` | 检查章节进度、笔顺判定、笔迹回放、知识卡与复习安排 |
 | `npm run format:check` | 检查代码格式，使用 `npm run format` 整理 |
 | `npm run build` | 类型检查，生成静态站，核验离线资源、许可和全部笔画数据 |
 | `npm run preview` | 本地预览生产构建。开发模式不注册离线缓存 |
@@ -68,6 +78,7 @@ npm run dev
 
 ## 代码和数据
 
+- [章节进度](app/journey.ts) 直接从日志计算。[画卷](app/Atlas.tsx) 按字数揭开拼图，[开场动画](app/Opening.tsx) 在画布上模拟墨色渗入纸面的过程。
 - [手写输入](app/Ink.tsx) 把 Pointer Events 转成字形坐标。[笔迹](app/brush.ts) 根据压感绘制轮廓，[描红判断](app/stroke-check.ts) 比较等距采样后的轨迹。
 - [知识卡](app/data/knowledge.ts) 包含说明、例句、小测、解析与练习字。[复习计划](app/schedule.ts) 从本机日志推算，无需定时任务。
 - [字库生成脚本](scripts/prepare-writing-data.mjs) 生成轻量索引与 64 个笔画分包。[离线缓存](scripts/worker.js) 按需取用分包，或由用户一次下载全部。
