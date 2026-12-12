@@ -1,0 +1,37 @@
+{
+  "name": "shizi-practice",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "prepare-data": "node scripts/prepare-writing-data.mjs",
+    "test": "node --test scripts/test-*.mjs",
+    "build": "tsc --noEmit && vite build --base=./ && node scripts/bundle-pages.mjs && node scripts/verify-build.mjs",
+    "format": "prettier --write app scripts .github/workflows index.html package.json tsconfig.json",
+    "format:check": "prettier --check app scripts .github/workflows index.html package.json tsconfig.json",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "lucide-react": "0.577.0",
+    "react": "19.2.6",
+    "react-dom": "19.2.6"
+  },
+  "devDependencies": {
+    "@types/react": "19.2.14",
+    "@types/react-dom": "19.2.3",
+    "chinese-lexicon": "1.0.43",
+    "cnchar-radical": "3.2.6",
+    "hanzi-writer-data": "2.0.1",
+    "prettier": "3.6.2",
+    "typescript": "5.9.3",
+    "vite": "8.4.2"
+  },
+  "description": "拾字 · 中文书写与表达练习",
+  "license": "MIT",
+  "homepage": "https://drzhaooo.github.io/shizi/",
+  "repository": "github:DRZhaooo/shizi",
+  "engines": {
+    "node": ">=24"
+  }
+}

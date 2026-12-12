@@ -1,0 +1,386 @@
+import { useEffect, useRef, useState, useMemo } from 'react';
+import { createRoot } from 'react-dom/client';
+import {
+  BookOpen,
+  ChartNoAxesColumn,
+  ChevronDown,
+  Feather,
+  NotebookPen,
+  RefreshCw,
+  Settings2,
+  Palette,
+  ScrollText,
+  Check,
+  Layers,
+} from 'lucide-react';
+import {
+  cardFor,
+  common,
+  completed,
+  courses,
+  dictationText,
+  getBook,
+  key,
+  pronounce,
+  record,
+  today,
+  toggleItem,
+  type Book,
+  type Dictionary,
+  type Group,
+  type Mode,
+} from './model';
+import { Practice } from './Practice';
+import { History, Language, Library, Settings, GroupList } from './Pages';
+import './style.css';
+import { Transfer } from './Transfer';
+import { Offline, registerOffline } from './Offline';
+
+import { Sheet } from './Sheet';
+import { Knowledge, Reader } from './Knowledge';
+import type { Article } from './data/knowledge';
+import { paperFor, Papers } from './Stationery';
+import { dueChars } from './schedule';
+import './studio.css';
+
+const navigation = [
+  ['练字台', Feather],
+  ['汉字库', BookOpen],
+  ['知识库', ScrollText],
+  ['语文练习', NotebookPen],
+  ['练习记录', ChartNoAxesColumn],
+] as const;
+function App() {
+  const [book, save] = useState(getBook);
+  const [dict, load] = useState<Dictionary>();
+  const [error, fail] = useState(false);
+  const [active, nav] = useState(0);
+  const [reading, read] = useState<Article>();
+  const [focus, setFocus] = useState(false);
+  const [modal, open] = useState<'groups' | 'settings' | 'summary' | 'papers' | null>(null);
+  const [tab, choose] = useState(0);
+  const [session, restart] = useState(0);
+  const [notice, notify] = useState('');
+  const [date, setDate] = useState(today);
+  const [canSave, storing] = useState(true);
+  const timer = useRef<number>(0);
+  const { mode, group, index, settings, journal } = book;
+  const char = group.chars[index];
+  const course = courses.findIndex((g) => g.chars === group.chars && g.title === group.title);
+  const high = common.findIndex((g) => g.chars === group.chars);
+  const siblings = group.note ? book.custom.filter((g) => g.note === group.note) : [];
+  const sequence = siblings.length > 1 ? siblings : high >= 0 ? common : courses;
+  const otherIndex = sequence.findIndex((g) => g.chars === group.chars);
+  const legacy = /^高频字 (\d+)$/.exec(group.title);
+  const nextGroup = legacy
+    ? common[Number(legacy[1]) % common.length]
+    : sequence[(otherIndex + 1) % sequence.length];
+  const paper = paperFor(book.paper);
+  const due = useMemo(() => dueChars(book, date), [book.journal, book.review, date]);
+  useEffect(() => {
+    const root = document.documentElement;
+    root.style.setProperty('--jade', paper.ink);
+    root.style.setProperty('--ground', paper.ground);
+    root.dataset.season = paper.id;
+    root.classList.toggle('calm', !!book.calm);
+  }, [paper, book.calm]);
+  const done = completed(journal[date]);
+  const n = done.length;
+  const goal = settings.goal;
+  const inGroup = [...group.chars].filter((c) => done.includes(c)).length;
+  const toast = (s: string) => {
+    window.clearTimeout(timer.current);
+    notify(s);
+    timer.current = window.setTimeout(() => notify(''), 2800);
+  };
+  const speak = (s: string) => pronounce(s, () => toast('暂时无法朗读，请检查中文语音或使用拼音提示'));
+  useEffect(() => {
+    fetch('./writing-data/index.json')
+      .then((r) => r.json())
+      .then((d: Dictionary) => {
+        if (!d['永']) throw Error('missing index');
+        if (![...group.chars].every((c) => d[c])) save((b) => ({ ...b, group: courses[0], index: 0 }));
+        load(d);
+      })
+      .catch(() => fail(true));
+    registerOffline();
+    const check = () => setDate(today());
+    const id = window.setInterval(check, 60000);
+    window.addEventListener('focus', check);
+    return () => {
+      window.clearInterval(id);
+      window.removeEventListener('focus', check);
+    };
+  }, []);
+  useEffect(() => {
+    try {
+      localStorage.setItem(key, JSON.stringify(book));
+      storing(true);
+    } catch {
+      storing(false);
+    }
+  }, [book]);
+  useEffect(() => {
+    if (!focus) return;
+    const exit = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setFocus(false);
+    };
+    window.addEventListener('keydown', exit);
+    return () => window.removeEventListener('keydown', exit);
+  }, [focus]);
+  const card = useMemo(() => (dict ? cardFor(char, dict, group) : null), [char, dict, group]);
+  if (!dict || !card)
+    return (
+      <div className="splash">
+        <img src="./mark.svg" alt="拾字" />
+        {error ? (
+          <>
+            <p>字库未能加载，请检查网络。</p>
+            <button className="primary" onClick={() => location.reload()}>
+              重新加载
+            </button>
+          </>
+        ) : (
+          '正在准备字帖…'
+        )}
+      </div>
+    );
+
+  const patch = (change: Partial<Book>) => save((b) => ({ ...b, ...change }));
+  function go(id: number, section = 0) {
+    notify('');
+    read(undefined);
+    window.speechSynthesis?.cancel();
+    open(null);
+    nav(id);
+    choose(section);
+    setFocus(false);
+    window.scrollTo(0, 0);
+  }
+  function start(g: Group, i = 0, m: Mode = 'trace') {
+    notify('');
+    read(undefined);
+    window.speechSynthesis?.cancel();
+    patch({ group: g, index: i, mode: m });
+    restart((s) => s + 1);
+    open(null);
+    nav(0);
+    window.scrollTo(0, 0);
+    if (m === 'dictate') speak(dictationText(cardFor(g.chars[i], dict!)));
+  }
+  function next() {
+    if (index === group.chars.length - 1) open('summary');
+    else start(group, index + 1, mode);
+  }
+  const label = course >= 0 ? '第 ' + (course + 1) + ' 组' : group.title;
+  const pageProps = { book, dict, start, patch };
+  return (
+    <>
+      <header>
+        <div className="bar wrap">
+          <button className="brand" onClick={() => go(0)} aria-label="拾字首页">
+            <img src="./mark.svg" alt="" />
+            拾字
+          </button>
+          <nav aria-label="主导航">
+            {navigation.map(([title, Icon], i) => (
+              <button key={title} aria-current={active === i ? 'page' : undefined} onClick={() => go(i)}>
+                <Icon />
+                {title}
+                {i === 4 && due.length > 0 && (
+                  <span className="due-dot" aria-label={due.length + ' 字待复习'} />
+                )}
+              </button>
+            ))}
+          </nav>
+          <div className="side-actions">
+            <button
+              className="goal"
+              onClick={() => go(4)}
+              aria-label={'今日练习 ' + n + ' 字，目标 ' + goal + ' 字'}
+            >
+              <svg width="24" height="24" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="9.5" stroke="#d8e5df" />
+                <circle
+                  cx="12"
+                  cy="12"
+                  r="9.5"
+                  stroke="currentColor"
+                  pathLength="100"
+                  strokeDasharray={Math.min(100, (100 * n) / goal) + ' 100'}
+                  transform="rotate(-90 12 12)"
+                />
+              </svg>
+              <span>
+                今日 <b>{n}</b> / {goal} 字
+              </span>
+            </button>
+            <i />
+            <button className="icon palette" aria-label="四时画笺" onClick={() => open('papers')}>
+              <Palette />
+            </button>
+            <button className="icon" aria-label="练习设置" onClick={() => open('settings')}>
+              <Settings2 size={22} />
+            </button>
+          </div>
+        </div>
+      </header>
+      {!canSave && <div className="alert">浏览器存储不可用，当前进度可能无法保留。</div>}
+      <main className="wrap">
+        {active === 0 && (
+          <>
+            <section className="lesson" aria-label="本组汉字">
+              <button aria-label="选择练习组" className="group" onClick={() => open('groups')}>
+                <span>
+                  {mode === 'dictate' ? (
+                    '单字听写'
+                  ) : (
+                    <>
+                      {label}
+                      {course >= 0 && (
+                        <>
+                          <em>·</em>
+                          {group.title}
+                        </>
+                      )}
+                    </>
+                  )}
+                </span>
+                <ChevronDown size={17} />
+              </button>
+              <div className="strip">
+                {[...group.chars].map((c, i) => (
+                  <button
+                    key={i}
+                    aria-pressed={i === index}
+                    aria-label={mode === 'dictate' ? '第 ' + (i + 1) + ' 字' : c}
+                    onClick={() => {
+                      if (i !== index) start(group, i, mode);
+                    }}
+                  >
+                    {mode === 'dictate' ? <small>{i + 1}</small> : c}
+                    {done.includes(c) && <Check size={12} />}
+                  </button>
+                ))}
+              </div>
+              <button className="shuffle" onClick={() => start(nextGroup, 0, mode)}>
+                <RefreshCw size={17} />
+                换一组
+              </button>
+            </section>
+            <Practice
+              key={session}
+              {...{ book, card, focus, setFocus, toast, speak, next, read }}
+              grade={(result) => {
+                setDate(today());
+                save((b) => record(b, char, result));
+              }}
+              star={() => {
+                const favorites = toggleItem(book.favorites, char);
+                patch({ favorites });
+                toast(favorites.includes(char) ? '已加入汉字库的收藏' : '已取消收藏');
+              }}
+              changeMode={(m) => start(group, index, m)}
+            />
+          </>
+        )}
+        {active === 1 && <Library {...pageProps} initialTab={tab} />}
+        {active === 2 && <Knowledge book={book} read={read} />}
+        {active === 3 && <Language {...pageProps} />}
+        {active === 4 && <History {...pageProps} review={() => go(1, 4)} />}
+      </main>
+      {reading && (
+        <Reader
+          item={reading}
+          close={() => read(undefined)}
+          start={start}
+          pass={() => patch({ learned: [...new Set([...(book.learned || []), reading.title])] })}
+        />
+      )}
+      {modal === 'papers' && (
+        <Sheet title="四时画笺" close={() => open(null)}>
+          <Papers {...{ book, patch }} />
+        </Sheet>
+      )}
+      {modal === 'settings' && (
+        <Sheet title="练习设置" close={() => open(null)}>
+          <Settings {...{ book, patch }} />
+          <Transfer
+            book={book}
+            dict={dict}
+            onRestore={(b) => {
+              save(b);
+              restart((n) => n + 1);
+              go(0);
+              toast('已恢复备份');
+            }}
+          />
+          <Offline />
+          <a
+            className="link project-link"
+            href="https://github.com/DRZhaooo/shizi"
+            target="_blank"
+            rel="noreferrer"
+          >
+            拾字 v2.0 · 查看开源项目
+          </a>
+        </Sheet>
+      )}
+      {modal === 'groups' && (
+        <Sheet title="选择练习组" close={() => open(null)}>
+          <GroupList list={courses} book={book} start={(g, i) => start(g, i, mode)} />
+          <button className="link more" onClick={() => go(1, 1)}>
+            <Layers />
+            常用千字和我的字帖
+          </button>
+        </Sheet>
+      )}
+      {modal === 'summary' && (
+        <Sheet title="本组回顾" close={() => open(null)}>
+          <div className="summary">
+            {inGroup === group.chars.length && <span className="summary-seal">练习完成</span>}
+            <p>
+              今天已练完本组{' '}
+              <b>
+                {inGroup} / {group.chars.length}
+              </b>{' '}
+              字
+            </p>
+            <div>
+              {[...group.chars].map((c, i) => (
+                <button
+                  key={c}
+                  className={done.includes(c) ? 'marked' : ''}
+                  onClick={() => start(group, i, mode)}
+                >
+                  {c}
+                </button>
+              ))}
+            </div>
+            <p className="muted">点选单字继续练习，或听写整组。</p>
+            <div className="rating">
+              <button className="soft" onClick={() => start(group, 0, 'dictate')}>
+                整组听写
+              </button>
+              {group.title === '间隔复习' ? (
+                <button className="primary" onClick={() => go(4)}>
+                  查看复习
+                </button>
+              ) : (
+                <button className="primary" onClick={() => start(nextGroup, 0, mode)}>
+                  下一组
+                </button>
+              )}
+            </div>
+          </div>
+        </Sheet>
+      )}
+      {notice && (
+        <div role="status" className="toast">
+          {notice}
+        </div>
+      )}
+    </>
+  );
+}
+createRoot(document.getElementById('root')!).render(<App />);

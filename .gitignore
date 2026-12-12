@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.DS_Store
+.vite/
+*.log
+.env*
+*.tsbuildinfo
+coverage/
+test-results/
+playwright-report/
+拾字备份-*.json

@@ -1,0 +1,37 @@
+.transfer {
+  border-top: 1px solid var(--line);
+  margin-top: 18px;
+  padding-top: 18px;
+}
+.transfer h3 {
+  font-weight: 500;
+}
+.transfer p {
+  margin-top: 6px;
+}
+.transfer-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}
+.transfer-buttons button {
+  flex: 1;
+  padding: 0 10px;
+  min-height: 44px;
+  font-size: 0.96rem;
+}
+.transfer-preview {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 14px;
+  margin-top: 14px;
+  font-size: 0.95rem;
+  line-height: 1.6;
+}
+.transfer-warning {
+  font-size: 0.94rem;
+  color: #983e2d;
+  line-height: 1.65;
+}

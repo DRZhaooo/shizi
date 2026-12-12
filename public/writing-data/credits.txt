@@ -1,0 +1,48 @@
+拾字 · 字库来源与许可
+2026-12-13
+
+一、字形与笔顺（0.json 至 63.json）
+
+Hanzi Writer Data 2.0.1，由 David Chanin 维护
+https://github.com/chanind/hanzi-writer-data
+
+图形数据来自 Make Me a Hanzi（© 2016 Shaunak Kishore），源自文鼎
+PL KaitiM GB 和 PL UKai 字型（© 1999 Arphic Technology Co., Ltd.）。
+https://github.com/skishore/makemeahanzi/blob/master/COPYING
+
+拾字选取 6,816 个汉字，保留笔画轮廓和中线，按 Unicode 码位排序，
+分成 64 个 JSON 文件。各文件的 _notice 记录了修改内容和日期。
+字形按 Arphic Public License 提供，可以按该许可复制、修改及再分发，
+不附带担保。再分发时请原样保留本目录的 ARPHICPL.TXT。
+https://github.com/chanind/hanzi-writer-data/blob/master/ARPHICPL.TXT
+
+二、检索索引（index.json）及常用千字词表
+
+字词和读音取自社区维护、MDBG 发布的 CC-CEDICT（2019-04-23 版），
+沿用 Paul Andrew Denisowski 的 CEDICT（© 1997、1998）。
+https://www.mdbg.net/chinese/dictionary?page=cc-cedict
+
+拾字筛选字目、重新分组，匹配读音和例词，补录部分读音和常用短语。
+改编词表按 CC BY-SA 4.0 共享。再分发时请署名、标注修改、
+提供许可链接，并对改编词表沿用相同许可。
+https://creativecommons.org/licenses/by-sa/4.0/
+
+部首与结构来自 cnchar-radical 3.2.6（© 2017 至今 theajack，MIT）。
+拾字修订了部分部首和结构，并根据字形统计笔画数。
+许可原文见本目录的 cnchar-MIT.txt。
+https://github.com/theajack/cnchar
+
+选词时使用 Peter Olson 的 chinese-lexicon 1.0.43（工具代码为 ISC）。
+https://github.com/peterolson/chinese-lexicon
+该工具参考北京语言大学 BCC 语料库、Cai 与 Brysbaert 的 SUBTLEX-CH、
+Jun Da 的汉字频率研究及 Unicode Unihan 等资料。原始语料和统计表
+未随本站分发，原资料仍受各自条款约束。
+
+检索索引中多音字通常只列一种读音。不同字典或字型的部首、结构、
+笔形和笔顺可能存在差异。课程例词优先采用相应语境下的读音。
+
+三、应用与依赖
+
+拾字的应用代码、独立课程和知识卡使用 MIT 许可。
+应用与 React、React DOM、Scheduler、Lucide React 的许可全文见站点的
+licenses.txt。山水插画由 AI 生成。
