@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { CirclePlay, Eye, EyeOff, RotateCcw, Volume2 } from 'lucide-react';
 import { Sheet } from './Sheet';
+import { Detail } from './ArtImage';
 import { Ink, type Line } from './Ink';
 import { getGlyph, pronounce, type Dictionary, type Preferences, type Glyph } from './model';
 import { checkStroke } from './stroke-check';
@@ -79,11 +80,7 @@ function Signature({ work, written, settings, dict, sign, close }: Props) {
     <div className="inscription">
       <div className="riddle">
         <div className="riddle-art">
-          <img
-            alt=""
-            src={'./art/thumb/' + work.id + '.webp'}
-            style={{ objectPosition: work.position + '% center' }}
-          />
+          <Detail work={work} full />
         </div>
         <span className="riddle-label">
           {shelfNames[shelfOf(work)]} · {numberOf(work)}

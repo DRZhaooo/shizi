@@ -1,3 +1,4 @@
+import { lineEntry } from './line-sound';
 import { characters, starters } from './data/characters';
 import { lessons, type LessonItem } from './data/lessons';
 
@@ -8,7 +9,7 @@ export type Dictionary = Record<
   string,
   Pick<LessonItem, 'pinyin' | 'structure' | 'radical'> & { count: number; words?: string[] }
 >;
-export type Card = LessonItem & { count: number };
+export type Card = LessonItem & { count: number; spokenWord?: string; prompt?: string };
 export type Preferences = {
   penOnly: boolean;
   grid: '米字格' | '田字格' | '方格';
@@ -133,7 +134,11 @@ export function cardFor(char: string, dict: Dictionary, group?: Group): Card {
     meaning: old?.meaning || '',
     tip: '观察每一笔的起点和收笔，再关掉提示试一次。',
   };
-  const card = { ...basic, ...details };
+  const card = {
+    ...basic,
+    ...details,
+    ...(group?.title === '画中十字' ? lineEntry(group, char) : undefined),
+  };
   if (group?.title === '表达练习' && group.chars === '的地得' && particles[char]) {
     return { ...card, ...particles[char], pinyin: 'de' };
   }
@@ -187,9 +192,10 @@ export function pronounce(text: string, fail: () => void) {
   synth.speak(u);
 }
 export const dictationText = (c: Card) =>
-  c.pinyin === 'de' && particles[c.char]?.words[0] === c.words[0]
+  c.prompt ||
+  (c.pinyin === 'de' && particles[c.char]?.words[0] === c.words[0]
     ? c.words[0] + '，请写出其中读轻声的助词。'
     : c.words[0]
       ? c.words[0] + '的' + c.char
-      : c.char;
+      : c.char);
 export const blanks = (s: string, c: string) => s.replaceAll(c, '＿');

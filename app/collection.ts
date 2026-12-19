@@ -24,10 +24,15 @@ export function collection(journal: Book['journal'], works: number) {
   return { count, earned, next, steps, dates };
 }
 
-export function freshGroup(journal: Book['journal'], groups: Group[], size = 10): string {
-  if (size <= 0) return '';
+export function practicedLetters(journal: Book['journal']) {
   const seen = new Set<string>();
   for (const day of Object.values(journal)) collectDay(day, seen);
+  return seen;
+}
+
+export function freshGroup(journal: Book['journal'], groups: Group[], size = 10): string {
+  if (size <= 0) return '';
+  const seen = practicedLetters(journal);
   const chars: string[] = [];
   for (const group of groups) {
     for (const char of group.chars) {

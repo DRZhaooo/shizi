@@ -22,6 +22,8 @@ import { blanks, dictationText, getGlyph, type Book, type Card, type Mode, type 
 
 import { Breakdown } from './Knowledge';
 import type { Article } from './data/knowledge';
+import { lineWork } from './art-study';
+import { Detail } from './ArtImage';
 import { Scenery, Postcard, paperFor } from './Stationery';
 
 const modes = [
@@ -78,6 +80,7 @@ export function Practice({
   const [breakdown, analyze] = useState(false);
   const [postcard, preview] = useState(false);
   const paper = paperFor(book.paper);
+  const painting = lineWork(book.group);
   const saved = favorites.includes(char);
   const [glyph, setGlyph] = useState<Glyph>();
   const [attempt, retry] = useState(0);
@@ -225,7 +228,13 @@ export function Practice({
   return (
     <section className={'desk' + (focus ? ' expanded' : '')}>
       <article className={'reference paper' + (hidden ? ' listening' : '')}>
-        <Scenery paper={paper.id} />
+        {painting && !hidden ? (
+          <div className="scenery line-art">
+            <Detail work={painting} full />
+          </div>
+        ) : (
+          <Scenery paper={paper.id} />
+        )}
         {hidden ? (
           <div className="ear">
             <button className="listen" onClick={read}>
@@ -285,10 +294,12 @@ export function Practice({
                 className="pinyin"
                 onClick={() =>
                   speak(
-                    ['为', '还', '行', '地', '的', '了', '重', '长', '得', '着', '便', '干'].includes(char) &&
-                      words[0]
-                      ? words[0]
-                      : char,
+                    card.spokenWord ||
+                      (['为', '还', '行', '地', '的', '了', '重', '长', '得', '着', '便', '干'].includes(
+                        char,
+                      ) && words[0]
+                        ? words[0]
+                        : char),
                   )
                 }
                 aria-label={'朗读 ' + char + ' ' + pinyin}
@@ -325,7 +336,20 @@ export function Practice({
                   ))}
                 </div>
               )}
-              <p className="sentence">{sentence ? <Highlight text={sentence} char={char} /> : tip}</p>
+              {painting ? (
+                <button
+                  className="sentence spoken-line"
+                  onClick={() => speak(sentence)}
+                  aria-label={'朗读 ' + sentence}
+                >
+                  <span>
+                    <Highlight text={sentence} char={char} />
+                  </span>
+                  <Volume2 size={16} />
+                </button>
+              ) : (
+                <p className="sentence">{sentence ? <Highlight text={sentence} char={char} /> : tip}</p>
+              )}
             </div>
           </>
         )}

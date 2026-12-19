@@ -1,7 +1,17 @@
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+// A separate address opens the gallery with the same saved book, even if a
+// previous offline version still serves its own index.html on the first visit.
+writeFileSync(
+  'dist/gallery.html',
+  readFileSync('dist/index.html', 'utf8').replace(
+    '<title>拾字 · 中文练习簿</title>',
+    '<title>拾字 · 藏画阁</title>',
+  ),
+);
 const files = [
   'index.html',
+  'gallery.html',
   'mark.svg',
   'touch.png',
   'manifest.webmanifest',

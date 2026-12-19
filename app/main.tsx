@@ -56,12 +56,16 @@ import { type Artwork } from './data/artworks';
 import { rewards, received, readings } from './rewards';
 import { freshGroup } from './collection';
 import './gallery.css';
+import './art-study.css';
 import { cabinet, remainingTitle } from './seals';
 import { riddles } from './data/riddles';
+import { lineWork, nextLine } from './art-study';
 import { Inscription } from './Inscription';
 
 const lastView = 'shizi.last-view.2.1';
+const opensGallery = () => location.pathname.endsWith('/gallery.html');
 function landingPage() {
+  if (opensGallery()) return 6;
   try {
     return localStorage.getItem(lastView) === 'practice' ? 0 : 5;
   } catch {
@@ -83,7 +87,7 @@ function App() {
   const [dict, load] = useState<Dictionary>();
   const [error, fail] = useState(false);
   const [active, nav] = useState(landingPage);
-  const [intro, showIntro] = useState(() => shouldOpen(book.calm));
+  const [intro, showIntro] = useState(() => !opensGallery() && shouldOpen(book.calm));
   const [reward, award] = useState<number | null>(null);
   const [viewing, viewArt] = useState<Artwork>();
   const [gifts, give] = useState<Artwork[]>([]);
@@ -98,6 +102,14 @@ function App() {
   const progress = useMemo(() => journey(book.journal, courses), [book.journal]);
   const opener = intro ? <Opening close={() => showIntro(false)} calm={book.calm} /> : null;
   useEffect(() => {
+    if (active !== 6 && opensGallery()) {
+      try {
+        history.replaceState(null, '', './');
+        document.title = '拾字 · 中文练习簿';
+      } catch {
+        /* Navigation still works when history changes are disabled. */
+      }
+    }
     if (active === 5 || active === 0) {
       try {
         localStorage.setItem(lastView, active === 5 ? 'atlas' : 'practice');
@@ -134,8 +146,10 @@ function App() {
     const chars = freshGroup(book.journal, [...courses, ...common], stats.next || 10);
     return courses.find((g) => g.chars === chars) || (chars ? { title: '拾画练习', chars } : undefined);
   }, [book.journal, stats.next]);
-  const nextGroup =
-    fresh && (group.title === '拾画练习' || group.title === '画中练字')
+  const painting = lineWork(group);
+  const nextGroup = painting
+    ? nextLine(painting)
+    : fresh && (group.title === '拾画练习' || group.title === '画中练字')
       ? fresh
       : legacy
         ? common[Number(legacy[1]) % common.length]
@@ -152,7 +166,8 @@ function App() {
   const done = completed(journal[date]);
   const n = done.length;
   const goal = settings.goal;
-  const inGroup = [...group.chars].filter((c) => done.includes(c)).length;
+  const groupDone = painting ? stats.practiced : new Set(done);
+  const inGroup = [...group.chars].filter((c) => groupDone.has(c)).length;
   const toast = (s: string) => {
     window.clearTimeout(timer.current);
     notify(s);
@@ -272,7 +287,7 @@ function App() {
     open(null);
     nav(0);
     window.scrollTo(0, 0);
-    if (m === 'dictate') speak(dictationText(cardFor(g.chars[i], dict!)));
+    if (m === 'dictate') speak(dictationText(cardFor(g.chars[i], dict!, g)));
   }
   function next() {
     if (index === group.chars.length - 1) open('summary');
@@ -417,7 +432,9 @@ function App() {
                     {mode === 'dictate' ? <small>{i + 1}</small> : c}
                     {(course >= 0
                       ? progress.chapters[course].done.includes(c)
-                      : (verse?.done || done).includes(c)) && <Check size={12} />}
+                      : painting
+                        ? stats.practiced.has(c)
+                        : (verse?.done || done).includes(c)) && <Check size={12} />}
                   </button>
                 ))}
               </div>
@@ -477,7 +494,7 @@ function App() {
             target="_blank"
             rel="noreferrer"
           >
-            拾字 v2.4 · 查看开源项目
+            拾字 v2.5 · 查看开源项目
           </a>
         </Sheet>
       )}
@@ -495,7 +512,7 @@ function App() {
           <div className="summary">
             {inGroup === group.chars.length && <span className="summary-seal">练习完成</span>}
             <p>
-              今天已练完本组{' '}
+              {painting ? '这句累计已练' : '今天已练完本组'}{' '}
               <b>
                 {inGroup} / {group.chars.length}
               </b>{' '}
@@ -505,14 +522,19 @@ function App() {
               {[...group.chars].map((c, i) => (
                 <button
                   key={c}
-                  className={done.includes(c) ? 'marked' : ''}
+                  className={groupDone.has(c) ? 'marked' : ''}
                   onClick={() => start(group, i, mode)}
                 >
                   {c}
                 </button>
               ))}
             </div>
-            {course >= 0 ? (
+            {painting && stats.opened.has(painting.id) ? (
+              <button className="link" onClick={() => chooseArt(painting)}>
+                <Images size={18} />
+                回看《{painting.title.replace('（画心）', '')}》
+              </button>
+            ) : course >= 0 ? (
               <button className="link" onClick={() => go(5)}>
                 <Mountain size={18} /> 百字卷 · 本章累计 {progress.chapters[course].count} / 10 字
               </button>
@@ -593,6 +615,13 @@ function App() {
             close={() => viewArt(undefined)}
             onTitle={() => writeTitle(true)}
             titleStarted={!!remainingTitle(viewing, book.signatures)}
+            lineActions={{
+              practiced: stats.practiced,
+              start: (g, i) => {
+                setFocus(false);
+                start(g, i);
+              },
+            }}
             reflection={book.reflections?.[viewing.id] || ''}
             onReflect={(text) => patch({ reflections: { ...book.reflections, [viewing.id]: text } })}
             canSave={canSave}

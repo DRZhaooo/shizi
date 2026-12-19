@@ -25,7 +25,7 @@ export const lookingScrolls: Record<string, [string, string, string, number, num
     '留白',
     '岸边的短线在水面前停住了，对岸再接起几笔淡墨。两处落笔隔得越远，江面就越开阔。把手指挡在这段空白上，体会一下距离的变化。',
     '你愿意让船在这段水上停多久？',
-    63.6,
+    64.5,
     66,
   ],
   yeyan: [

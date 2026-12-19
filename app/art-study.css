@@ -1,0 +1,413 @@
+/* Read a detail on paper, with a ten-character practice line alongside. */
+dialog.wide:has(.preview-art) {
+  max-width: min(94vw, 960px);
+  background: #fffdf7;
+}
+dialog:has(.preview-art) .sheet-head {
+  background: #fffdf7;
+  margin-bottom: 20px;
+  color: var(--jade);
+}
+.preview-art {
+  display: grid;
+  grid-template-columns: minmax(0, 1.23fr) minmax(300px, 1fr);
+  align-items: stretch;
+  gap: clamp(18px, 2.6vw, 34px);
+}
+.preview-image {
+  min-height: 268px;
+  border-radius: 6px;
+}
+.preview-image img,
+.preview-image .unloaded {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+}
+.preview-image > span:last-child {
+  position: absolute;
+  bottom: 10px;
+  right: 10px;
+  border-radius: 4px;
+  padding: 4px 7px;
+  color: #fffced;
+  background: #1d2e248a;
+  font: 500 0.78rem var(--song);
+  letter-spacing: 0.1em;
+}
+.preview-info {
+  padding: 6px 0 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+.preview-info h2,
+.art-exercises h2 {
+  font: 600 clamp(1.52rem, 2.85vw, 1.87rem) / 1.4 var(--song);
+  letter-spacing: 0.05em;
+}
+.preview-info > span {
+  font-size: 0.89rem;
+  line-height: 1.7;
+  margin: 4px 0 19px;
+  color: #716349;
+}
+.preview-lesson {
+  padding-block: 16px 21px;
+  border-top: 1px solid #e8dec9;
+  margin-bottom: auto;
+}
+.preview-lesson strong {
+  font: 600 1.1rem var(--song);
+  letter-spacing: 0.11em;
+  color: #a3432c;
+}
+.preview-lesson p {
+  margin-top: 6px;
+  font: 500 1.12rem/1.8 var(--song);
+  color: #26342e;
+  text-wrap: pretty;
+}
+.art-line {
+  border: 1px solid #e3dbc7;
+  background: linear-gradient(112deg, #f5f2e7, #fdf8ef);
+  border-radius: 11px;
+  padding: 14px 17px 16px;
+}
+.art-line-head,
+.preview-threshold,
+.line-voice,
+.line-alternative {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+.art-line-head {
+  font-size: 0.85rem;
+  letter-spacing: 0.04em;
+  color: #786e59;
+}
+.art-line-head span:first-child {
+  font-weight: 580;
+  color: var(--jade);
+}
+.line-voice {
+  width: 100%;
+  min-height: 45px;
+  padding-block: 5px;
+  white-space: normal;
+  font: 600 clamp(1.05rem, 2.2vw, 1.34rem) / 1.5 var(--kai);
+  color: #21352b;
+  letter-spacing: 0.055em;
+  text-align: left;
+}
+.line-voice svg,
+.spoken-line svg {
+  color: var(--jade);
+}
+.art-line .primary {
+  width: 100%;
+  min-height: 44px;
+  border-radius: 8px;
+  margin-top: 6px;
+  font-size: 0.96rem;
+}
+.preview-threshold {
+  margin-top: 12px;
+  font-size: 0.88rem;
+  color: #5c665e;
+}
+.preview-threshold .link {
+  gap: 5px;
+}
+.art-exercises .art-line {
+  margin: 17px 0 8px;
+}
+.line-alternative {
+  padding: 17px 0;
+  width: 100%;
+  white-space: normal;
+  text-align: left;
+  line-height: 1.6;
+  color: var(--jade);
+}
+.line-alternative + .line-alternative {
+  border-top: 1px solid var(--line);
+}
+.line-alternative:last-child {
+  padding-bottom: 4px;
+}
+.line-alternative small {
+  display: block;
+  margin-top: 3px;
+  color: #616861;
+  font-size: 0.92rem;
+}
+.reference .line-art {
+  mask-image: linear-gradient(transparent, #000 46%);
+  background: #f1ecdd;
+}
+.reference .line-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.reference .spoken-line {
+  min-height: 36px;
+  gap: 5px;
+  white-space: normal;
+  font-family: var(--song);
+  font-weight: 600;
+  color: #34463c;
+  font-size: 1.09rem;
+}
+.reference .spoken-line b {
+  color: var(--seal);
+  border-bottom: 1px solid;
+}
+/* Let longer word notes take their own space, including in a split window. */
+@media (min-width: 751px) and (aspect-ratio > 9/10) {
+  .reference:has(.line-art) {
+    padding-inline: 0;
+  }
+  .reference .scenery.line-art {
+    position: relative;
+    order: 1;
+    flex: 1 0 54px;
+    height: auto;
+    width: 100%;
+  }
+  .reference .line-art img {
+    position: absolute;
+    inset: 0;
+  }
+  .reference:has(.line-art) .detail {
+    width: min(92%, calc(100% - 28px));
+  }
+}
+@media (max-width: 750px), (max-aspect-ratio: 9/10) {
+  .reference .line-art {
+    mask-image: linear-gradient(90deg, transparent 0%, #000 66%);
+  }
+  .reference:has(.line-art) :is(.save, .analyze) {
+    background: #fffdf1e8;
+  }
+  .reference .spoken-line {
+    font-size: 1rem;
+  }
+}
+@media (max-width: 750px) {
+  .reference:has(.line-art) {
+    padding-right: 40px;
+  }
+  .reference .spoken-line {
+    text-align: left;
+    text-wrap: balance;
+    font-size: clamp(0.88rem, 4vw, 1rem);
+  }
+  .reference .line-art {
+    mask-image: linear-gradient(90deg, transparent 10%, #0003 60%, #0006);
+  }
+}
+@media (max-width: 720px) {
+  dialog.wide:has(.preview-art) {
+    max-width: min(94vw, 510px);
+    max-height: 92dvh;
+  }
+  dialog:has(.preview-art) .sheet-head {
+    margin-bottom: 12px;
+    padding-block: 5px;
+  }
+  .preview-art {
+    grid-template-columns: 1fr;
+    gap: 11px;
+  }
+  .preview-info {
+    padding-top: 0;
+  }
+  .preview-info > span {
+    margin: 2px 0 9px;
+  }
+  .preview-image {
+    min-height: 0;
+    height: clamp(155px, 26dvh, 275px);
+  }
+  .preview-lesson {
+    padding-block: 10px 12px;
+  }
+  .preview-lesson p {
+    font-size: 1.04rem;
+    line-height: 1.65;
+    margin-top: 3px;
+  }
+  .art-line {
+    padding: 11px 13px 13px;
+  }
+  .line-voice {
+    font-size: clamp(0.99rem, 4.75vw, 1.27rem);
+    letter-spacing: 0.015em;
+  }
+  .preview-threshold {
+    font-size: 0.82rem;
+    margin-top: 5px;
+  }
+  dialog:has(.preview-art) > div {
+    padding-bottom: 10px;
+  }
+}
+
+/* The directory searches every shelf, including personal notes. */
+.art-query,
+.art-filters,
+.art-hits > button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.art-query {
+  background: #faf9f5;
+  border: 1px solid #d8ded4;
+  border-radius: 12px;
+  padding-left: 13px;
+  color: #5f7268;
+}
+.art-query:focus-within {
+  border-color: var(--jade);
+}
+.art-query input {
+  background: transparent;
+  border: 0;
+  color: var(--ink);
+  flex: 1;
+  min-width: 0;
+  outline: 0;
+  min-height: 46px;
+}
+.art-query button {
+  width: 44px;
+  height: 44px;
+}
+.art-filters {
+  gap: 4px;
+  margin: 9px 0;
+}
+.art-filters button {
+  min-height: 44px;
+  font-size: 0.94rem;
+  border-radius: 12px;
+  padding: 0 16px;
+  color: #555f59;
+}
+.art-filters [aria-pressed='true'] {
+  background: var(--tint);
+  color: var(--jade);
+  font-weight: 600;
+}
+.art-filters small {
+  margin-left: auto;
+  color: #697368;
+  white-space: nowrap;
+}
+.art-hits {
+  height: min(49dvh, 530px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-top: 1px solid var(--line);
+}
+.art-hits > button {
+  width: 100%;
+  text-align: left;
+  padding-block: 11px;
+  border-bottom: 1px solid var(--line);
+  white-space: normal;
+  gap: 12px;
+}
+.art-hits > button:focus-visible {
+  outline-offset: -3px;
+}
+.art-hits > button:hover {
+  background: #faf8f2;
+}
+.art-hit-pic {
+  flex: none;
+  border-radius: 6px;
+  overflow: hidden;
+  height: 68px;
+  width: 102px;
+  background: #efe9df;
+}
+.art-hit-copy {
+  min-width: 0;
+  flex: 1;
+}
+.art-hit-copy strong {
+  font: 600 1.13rem/1.4 var(--song);
+}
+.art-hit-copy > span,
+.art-hit-copy em {
+  display: block;
+  margin-top: 3px;
+  line-height: 1.52;
+  color: #59685e;
+  font-size: 0.83rem;
+}
+.art-hit-copy em {
+  font: 500 0.99rem/1.45 var(--kai);
+  color: #7c5326;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.art-hits > button small {
+  white-space: nowrap;
+  color: var(--jade);
+}
+.art-hits > button svg {
+  color: #6a7870;
+}
+.art-empty {
+  text-align: center;
+  line-height: 1.8;
+  color: #59685e;
+  padding: 60px 12px 18px;
+}
+@media (max-width: 500px) {
+  .art-hits > button {
+    gap: 9px;
+  }
+  .art-hit-pic {
+    width: 72px;
+    height: 54px;
+  }
+  .art-hits > button svg {
+    display: none;
+  }
+  .art-filters button {
+    font-size: 0.87rem;
+    padding-inline: 10px;
+  }
+  .art-hit-copy strong {
+    font-size: 1rem;
+  }
+  .art-hit-copy > span,
+  .art-hits > button small {
+    font-size: 0.76rem;
+  }
+}
+@media (max-height: 510px) {
+  .art-hits {
+    height: max(108px, 35dvh);
+  }
+  dialog:has(.art-search) .sheet-head {
+    margin-bottom: 8px;
+    padding-block: 4px;
+  }
+  .art-filters {
+    margin: 3px 0;
+  }
+  dialog:has(.art-search) > div {
+    padding-bottom: 8px;
+  }
+}

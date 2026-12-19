@@ -7,7 +7,7 @@ import {
   ChevronRight,
   Feather,
   Images,
-  LockKeyhole,
+  Search,
   Maximize2,
   Scroll,
 } from 'lucide-react';
@@ -18,25 +18,14 @@ import { type Rewards, totalWorks } from './rewards';
 import { Sheet } from './Sheet';
 import { numerals } from './landscape';
 import { looking } from './looking';
+import { Detail } from './ArtImage';
+import { ArtLine } from './ArtLine';
+import { FindArt } from './FindArt';
+import { shelfNames as tabs, shelfOf, shelves, type cabinet } from './seals';
 
 type View = (work: Artwork) => void;
-const tabs = ['十字一画', '百字长卷', '唐诗卷', '宋词卷'];
 const byline = (w: Artwork) => [w.era, w.artist].filter(Boolean).join(' · ');
 const name = (w: Artwork) => w.title.replace('（画心）', '');
-function Detail({ work, full = false }: { work: Artwork; full?: boolean }) {
-  const [failed, setFailed] = useState(false);
-  return failed ? (
-    <span className="unloaded">联网后可看画</span>
-  ) : (
-    <img
-      alt=""
-      draggable={false}
-      src={'./art/' + (full ? '' : 'thumb/') + work.id + '.webp'}
-      style={{ objectPosition: work.position + '% center' }}
-      onError={() => setFailed(true)}
-    />
-  );
-}
 export function Received({ works, view }: { works: Artwork[]; view: View }) {
   if (!works.length) return null;
   return (
@@ -79,7 +68,7 @@ export function PrizeLink({ stats, open }: { stats: Rewards; open: () => void })
 }
 
 type Props = {
-  stats: Rewards;
+  stats: ReturnType<typeof cabinet>;
   reflections?: Record<string, string>;
   tab: number;
   change: (index: number) => void;
@@ -92,6 +81,8 @@ export function Gallery({ stats, reflections, tab, change, start, practice, view
   const { earned, count, scrolls, next, total } = stats;
   const [page, flip] = useState(Math.min(Math.floor(earned / 10), 9));
   const [preview, peek] = useState<Artwork>();
+  const [finding, find] = useState(false);
+  const select = (w: Artwork) => (stats.opened.has(w.id) ? view(w) : peek(w));
   const long = tab === 1;
   const volume = stats.volumes[tab - 2];
   const verses = [poems.唐诗, poems.宋词][tab - 2];
@@ -100,7 +91,12 @@ export function Gallery({ stats, reflections, tab, change, start, practice, view
   const complete = volume ? stats.complete[tab - 2] : owned === list.length;
   const work = volume ? dedications[tab - 2] : list[Math.min(owned, list.length - 1)];
   const lesson = looking(work);
-  const previewGoal = preview ? (list.indexOf(preview) + 1) * (long ? 100 : 10) : 0;
+  // A search result can come from a different shelf than the active tab.
+  const previewShelf = preview ? shelfOf(preview) : 0;
+  const targetVolume = stats.volumes[previewShelf - 2];
+  const previewGoal = preview
+    ? (shelves[previewShelf].indexOf(preview) + 1) * (previewShelf === 1 ? 100 : 10)
+    : 0;
   const offset = long ? 0 : page * 10;
   const step = long ? 100 : 10;
   const progress = volume ? volume.finished : Math.min(step, count - (complete ? owned - 1 : owned) * step);
@@ -117,7 +113,10 @@ export function Gallery({ stats, reflections, tab, change, start, practice, view
   function takeStep() {
     if (complete) return view(work);
     if (!volume) return practice();
-    const chapter = volume.chapters[volume.next];
+    writeVerse(volume);
+  }
+  function writeVerse(v: Rewards['volumes'][number]) {
+    const chapter = v.chapters[v.next];
     start(chapter.group, chapter.next);
   }
   return (
@@ -129,6 +128,10 @@ export function Gallery({ stats, reflections, tab, change, start, practice, view
             已写 <b>{count}</b> 字　已藏 <b>{total}</b> / {totalWorks} 幅
           </span>
         </div>
+        <button className="art-find" onClick={() => find(true)} aria-label="寻画">
+          <Search size={18} />
+          <span>寻画</span>
+        </button>
         <div className="gallery-tabs" role="group" aria-label="选择画卷">
           {tabs.map((title, i) => (
             <button key={i} aria-pressed={tab === i} onClick={() => change(i)}>
@@ -138,16 +141,20 @@ export function Gallery({ stats, reflections, tab, change, start, practice, view
         </div>
       </div>
       <div key={work.id} className="gallery-hero">
-        <div className={complete ? 'hero-img' : 'hero-img dim-art'}>
-          <Detail work={work} full={complete} />
-        </div>
+        <button
+          className="hero-img"
+          aria-label={(complete ? '赏画' : '读画') + '《' + name(work) + '》'}
+          onClick={() => select(work)}
+        >
+          <Detail work={work} full cover />
+        </button>
         <div className="hero-info">
           <span className="hero-caption">
             {volume ? <BookOpen /> : long ? <Scroll /> : <Images />}
             {tip}
           </span>
           <h2>{name(work)}</h2>
-          <span>{byline(work)}</span>
+          <span className="hero-artist">{byline(work)}</span>
           <div className="hero-meter">
             <span>
               {Array.from({ length: 10 }, (_, i) => (
@@ -168,7 +175,7 @@ export function Gallery({ stats, reflections, tab, change, start, practice, view
                   ? volume.count
                     ? '继续写诗词'
                     : '开始写诗词'
-                  : '练这 ' + next + ' 个字'}
+                  : '练 ' + next + ' 个新字'}
               <ArrowRight size={18} />
             </button>
             {!complete && (
@@ -179,7 +186,7 @@ export function Gallery({ stats, reflections, tab, change, start, practice, view
             )}
           </div>
         </div>
-        <span className="gallery-seal">{complete ? '珍藏' : volume ? '题赠' : long ? '长卷' : '待藏'}</span>
+        {complete && <span className="gallery-seal">珍藏</span>}
       </div>
       <div className="gallery-info">
         {volume ? (
@@ -187,8 +194,8 @@ export function Gallery({ stats, reflections, tab, change, start, practice, view
         ) : (
           <p>
             {long
-              ? '每写满一百个不同的字，加赠一幅长卷。入藏后可自动展卷，放大细看。'
-              : '点画读赏析。每写满十个不同的字，便能展开一幅画，细看笔墨。'}
+              ? '每写满一百个不同的字，加赠一幅长卷。入藏后可自动展卷。'
+              : '点画读赏析，练短句。每写满十个不同的字，藏一幅画。'}
           </p>
         )}
         {tab === 0 && (
@@ -248,18 +255,10 @@ export function Gallery({ stats, reflections, tab, change, start, practice, view
               <button
                 className={'work-tile' + (date ? ' earned' : n === owned ? ' current' : '')}
                 key={w.id}
-                onClick={() => (date ? view(w) : peek(w))}
+                onClick={() => select(w)}
               >
-                <span className={date ? 'folio-image' : 'folio-image dim-art'}>
+                <span className="folio-image">
                   <Detail work={w} />
-                  {date ? (
-                    <span className="gallery-seal">入藏</span>
-                  ) : (
-                    <span className="work-goal">
-                      <LockKeyhole size={13} />
-                      {goal} 字
-                    </span>
-                  )}
                 </span>
                 <span className="work-title">{name(w)}</span>
                 <span className="work-by">{byline(w)}</span>
@@ -270,7 +269,7 @@ export function Gallery({ stats, reflections, tab, change, start, practice, view
                   </span>
                 ) : (
                   <span className="work-date art-topic">
-                    {n === owned ? '再写 ' + (goal - count) + ' 字 · ' : ''}
+                    {n === owned ? '再写 ' + (goal - count) + ' 字' : goal + ' 字'} <i aria-hidden="true" />
                     {looking(w).topic}
                     <ChevronRight size={13} />
                   </span>
@@ -280,29 +279,44 @@ export function Gallery({ stats, reflections, tab, change, start, practice, view
           })}
         </div>
       )}
+      {finding && (
+        <FindArt close={() => find(false)} opened={stats.opened} reflections={reflections} choose={select} />
+      )}
       {preview && (
-        <Sheet title="读画" close={() => peek(undefined)}>
+        <Sheet title="读画" close={() => peek(undefined)} wide>
           <div className="preview-art">
-            <div className="dim-art">
-              <Detail work={preview} />
+            <div className="preview-image">
+              <Detail work={preview} full />
+              <span>局部</span>
             </div>
-            <h2>{name(preview)}</h2>
-            <span>
-              {byline(preview)}　·　{preview.museum}
-            </span>
-            <article className="preview-lesson">
-              <strong>{looking(preview).topic}</strong>
-              <p>{looking(preview).reading}</p>
-            </article>
-            <p className="preview-threshold">
-              {volume
-                ? '再写完 ' + (target - progress) + ' 篇，就能展开全画。'
-                : '再写 ' + (previewGoal - count) + ' 个新字，就能展开全画。'}
-            </p>
-            <button className="primary" onClick={volume ? takeStep : practice}>
-              {volume ? '去写诗词' : '先练 ' + next + ' 个新字'}
-              <ArrowRight size={18} />
-            </button>
+            <div className="preview-info">
+              <h2>{name(preview)}</h2>
+              <span>
+                {byline(preview)}　·　{preview.museum}
+              </span>
+              <article className="preview-lesson">
+                <strong>{looking(preview).topic}</strong>
+                <p>{looking(preview).reading}</p>
+              </article>
+              <ArtLine work={preview} practiced={stats.practiced} start={start} />
+              <div className="preview-threshold">
+                <p>
+                  {targetVolume
+                    ? tabs[previewShelf] +
+                      '还差 ' +
+                      (targetVolume.chapters.length - targetVolume.finished) +
+                      ' 篇'
+                    : '再写 ' + (previewGoal - count) + ' 个新字'}
+                  入藏
+                </p>
+                <button
+                  className="link"
+                  onClick={() => (targetVolume ? writeVerse(targetVolume) : practice())}
+                >
+                  {targetVolume ? '去写诗词' : '练基础字'} <ArrowRight size={16} />
+                </button>
+              </div>
+            </div>
           </div>
         </Sheet>
       )}

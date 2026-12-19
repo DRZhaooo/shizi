@@ -1,3 +1,4 @@
+import { practicedLetters } from './collection.ts';
 import type { Book } from './model';
 import { paintings, masterpieces, dedications, type Artwork } from './data/artworks.ts';
 import { riddles } from './data/riddles.ts';
@@ -20,11 +21,15 @@ function eligible(stats: Rewards) {
   ];
 }
 
-// The journal alone determines which high-resolution images may be shown.
+// The journal alone determines which works have entered the collection.
 // The optional title exercise can be incomplete without hiding an earned work.
 export function cabinet(book: Pick<Book, 'journal' | 'signatures'>) {
   const stats = rewards(book.journal);
-  return { ...stats, opened: new Set(eligible(stats).map((w) => w.id)) };
+  return {
+    ...stats,
+    practiced: practicedLetters(book.journal),
+    opened: new Set(eligible(stats).map((w) => w.id)),
+  };
 }
 
 export function validReflections(journal: Book['journal'], value: unknown) {

@@ -2,13 +2,39 @@ import { useEffect, useState } from 'react';
 import { CloudDownload, CheckCircle2 } from 'lucide-react';
 import { paintings, masterpieces, dedications } from './data/artworks';
 
+// An earlier install can still control this tab while the new files are
+// downloading. navigator.serviceWorker.ready alone would resolve for the old
+// worker, which does not know how to serve the gallery's direct address.
+async function activeVersion(registration: ServiceWorkerRegistration) {
+  const cached = async () =>
+    !!(await caches.match(new URL('./gallery.html', document.baseURI))) &&
+    !!(await caches.match(import.meta.url));
+  if (!registration.installing && !registration.waiting && registration.active?.state === 'activated') {
+    if (await cached()) return true;
+    await registration.update();
+  }
+  const worker = registration.installing || registration.waiting || registration.active;
+  if (!worker) return false;
+  if (worker.state !== 'activated' && worker.state !== 'redundant') {
+    await new Promise<void>((resolve) => {
+      const check = () => {
+        if (worker.state !== 'activated' && worker.state !== 'redundant') return;
+        worker.removeEventListener('statechange', check);
+        resolve();
+      };
+      worker.addEventListener('statechange', check);
+      check();
+    });
+  }
+  return worker.state === 'activated' && cached();
+}
+
 let ready: Promise<boolean> | undefined;
 export function registerOffline() {
   if (import.meta.env.DEV || ready || !('serviceWorker' in navigator) || !('caches' in window)) return;
   ready = navigator.serviceWorker
     .register('./sw.js', { scope: './', updateViaCache: 'none' })
-    .then(() => navigator.serviceWorker.ready)
-    .then(() => true)
+    .then(activeVersion)
     .catch(() => false);
   if (window.matchMedia('(display-mode: standalone)').matches) {
     navigator.storage?.persist?.().catch(() => false);

@@ -450,6 +450,7 @@ nav button[aria-current]::after {
   font-weight: 650;
 }
 .workspace {
+  min-width: 0;
   padding: 24px clamp(22px, 2.25vw, 34px) 21px;
   display: flex;
   flex-direction: column;
@@ -566,6 +567,7 @@ nav button[aria-current]::after {
   }
 }
 .status {
+  max-width: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -585,7 +587,8 @@ nav button[aria-current]::after {
 .steps {
   display: flex;
   align-items: center;
-  gap: 5px;
+  min-width: 0;
+  gap: clamp(1px, 0.36vw, 5px);
   max-width: 42%;
 }
 .steps i {

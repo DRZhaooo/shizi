@@ -8,6 +8,10 @@ const read = (path) => readFileSync('dist/' + path, 'utf8');
 const html = read('index.html');
 const worker = read('sw.js');
 new Script(worker);
+const gallery = read('gallery.html');
+assert.ok(worker.includes('"gallery.html"'));
+assert.ok(gallery.includes('<title>拾字 · 藏画阁</title>'));
+assert.equal(gallery.replace('拾字 · 藏画阁', '拾字 · 中文练习簿'), html);
 for (const [, url] of html.matchAll(/(?:src|href)="([^"]+)"/g)) {
   assert.ok(url.startsWith('./'), 'Use a relative path for deployment: ' + url);
   assert.ok(statSync('dist/' + url).isFile(), url);

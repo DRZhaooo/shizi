@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type 
 import {
   Download,
   ExternalLink,
+  Expand,
+  Shrink,
   Feather,
   Maximize,
   Minus,
@@ -15,18 +17,19 @@ import {
 } from 'lucide-react';
 import type { Artwork } from './data/artworks';
 import { Sheet } from './Sheet';
+import { ArtLine, type LineActions } from './ArtLine';
 import { looking } from './looking';
 import './art-viewer.css';
 
-type Point = { x: number; y: number };
-type Camera = Point & { scale: number };
-type Area = { width: number; height: number };
+import { clamp, framing, reframe, type Area, type Camera, type Point } from './art-frame';
+
 type Props = {
   debut?: boolean;
   work: Artwork;
   close: () => void;
   onPractice: (text?: string) => void;
   onTitle: () => void;
+  lineActions: LineActions;
   titleStarted: boolean;
   reflection: string;
   onReflect: (text: string) => void;
@@ -34,34 +37,12 @@ type Props = {
   canPractice: boolean;
 };
 
-const clamp = (v: number, low: number, high: number) => Math.max(low, Math.min(high, v));
 const center = (a: Point, b: Point) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 const local = (el: Element, p: Pick<MouseEvent, 'clientX' | 'clientY'>) => {
   const bounds = el.getBoundingClientRect();
   return { x: p.clientX - bounds.left, y: p.clientY - bounds.top };
 };
-
-// Use CSS pixels for the camera. A short axis stays centered even while
-// the longer one is being panned, and no drag can lose the painting.
-function framing(work: Artwork, box: Area) {
-  const fit = Math.min(box.width / work.width, box.height / work.height);
-  // Keep controls stable across orientation changes. Their own height
-  // must not feed back into the decision to display the navigation strip.
-  const panorama = work.width / work.height >= 2.3;
-  const start = panorama ? Math.max(box.height / work.height, fit * 1.32) : fit;
-  const max = Math.max(fit * 5, start * 2.5);
-  const limit = (offset: number, excess: number) => (excess > 0 ? clamp(offset, -excess, 0) : -excess / 2);
-  const contain = ({ scale, x, y }: Camera): Camera => {
-    scale = clamp(scale, fit, max);
-    return {
-      scale,
-      x: limit(x, work.width * scale - box.width),
-      y: limit(y, work.height * scale - box.height),
-    };
-  };
-  return { fit, max, start, panorama, contain };
-}
 
 export function ArtViewer(props: Props) {
   return <Exhibition key={props.work.id} {...props} />;
@@ -74,12 +55,14 @@ function Exhibition({
   debut,
   onTitle,
   titleStarted,
+  lineActions,
   reflection,
   onReflect,
   canSave,
   canPractice,
 }: Props) {
   const [writing, write] = useState(false);
+  const [exercises, showExercises] = useState(false);
   const [mode, compose] = useState<'initial' | 'detail' | 'whole'>('initial');
   const study = mode === 'detail';
   const lesson = looking(work);
@@ -90,6 +73,7 @@ function Exhibition({
   const [frame, render] = useState<Camera>({ x: 0, y: 0, scale: 1 / work.width });
   const current = useRef(frame);
   const [playing, play] = useState(false);
+  const [quiet, setQuiet] = useState(false);
   const [loading, load] = useState<'loading' | 'ready' | 'error'>('loading');
   const [trial, retry] = useState(0);
   const image = './art/' + work.id + '.webp';
@@ -111,12 +95,24 @@ function Exhibition({
   }, []);
   useLayoutEffect(() => {
     const surface = stage.current!;
+    let prior: Area | undefined;
     const resize = () => {
       const bounds = { width: surface.clientWidth, height: surface.clientHeight };
-      if (!bounds.width || !bounds.height) return;
-      const view = framing(work, bounds);
+      if (
+        !bounds.width ||
+        !bounds.height ||
+        (prior?.width === bounds.width && prior.height === bounds.height)
+      )
+        return;
       pointers.current.clear();
       measure(bounds);
+      const previous = prior;
+      prior = bounds;
+      if (previous) {
+        move(reframe(work, current.current, previous, bounds));
+        return;
+      }
+      const view = framing(work, bounds);
       if (mode === 'initial') {
         move(
           view.contain({
@@ -139,15 +135,7 @@ function Exhibition({
       );
     };
     resize();
-    let lastWidth = surface.clientWidth;
-    let lastHeight = surface.clientHeight;
-    const observer = new ResizeObserver(() => {
-      if (surface.clientWidth === lastWidth && surface.clientHeight === lastHeight) return;
-      lastWidth = surface.clientWidth;
-      lastHeight = surface.clientHeight;
-      play(false);
-      resize();
-    });
+    const observer = new ResizeObserver(resize);
     observer.observe(surface);
     return () => observer.disconnect();
   }, [work, mode]);
@@ -288,9 +276,15 @@ function Exhibition({
     <>
       <dialog
         className="art-viewer"
+        data-quiet={quiet}
         ref={dialog}
         aria-label={'赏画 · ' + work.title}
-        onCancel={close}
+        onCancel={(e) => {
+          if (quiet) {
+            e.preventDefault();
+            setQuiet(false);
+          } else close();
+        }}
         onKeyDown={keys}
       >
         <section className="av-top">
@@ -312,6 +306,17 @@ function Exhibition({
           >
             {study ? <Maximize /> : <ScanSearch />}
             {study ? '回看全画' : '细看 · ' + lesson.topic}
+          </button>
+          <button
+            className="av-quiet"
+            aria-label={quiet ? '显示赏画工具' : '只看画'}
+            title={quiet ? '显示赏画工具' : '只看画'}
+            aria-pressed={quiet}
+            disabled={!ready}
+            onClick={() => setQuiet((v) => !v)}
+          >
+            {quiet ? <Shrink /> : <Expand />}
+            <span>{quiet ? '返回' : '只看画'}</span>
           </button>
           <button className="av-close" aria-label="关闭赏画" onClick={close}>
             <X />
@@ -397,7 +402,7 @@ function Exhibition({
                 onPointerDown={locate}
                 onPointerMove={locate}
               >
-                <span style={{ backgroundImage: 'url(' + image + ')' }}>
+                <span style={{ backgroundImage: 'url(./art/thumb/' + work.id + '.webp)' }}>
                   <i
                     style={{
                       left: Math.max(0, -frame.x / width) * 100 + '%',
@@ -416,7 +421,7 @@ function Exhibition({
             >
               <Minus />
             </button>
-            <span>{Math.round((frame.scale / fit) * 100)}%</span>
+            <span title="相对初始画面的缩放比例">{Math.round((frame.scale / start) * 100)}%</span>
             <button
               disabled={!ready || frame.scale >= max - 0.0001}
               aria-label="放大"
@@ -474,13 +479,47 @@ function Exhibition({
               <NotebookPen />
               {reflection.trim() ? '看随笔' : '写一句'}
             </button>
-            <button onClick={() => onPractice()}>
+            <button
+              onClick={() => {
+                play(false);
+                showExercises(true);
+              }}
+            >
               <Feather />
               练画中字
             </button>
           </div>
         </section>
       </dialog>
+      {exercises && (
+        <Sheet title="画中练字" close={() => showExercises(false)} wide>
+          <div className="art-exercises">
+            <h2>{work.title.replace('（画心）', '')}</h2>
+            <ArtLine work={work} {...lineActions} />
+            <button className="line-alternative" onClick={() => onPractice()}>
+              <span>
+                <strong>画名与赏画提示</strong>
+                <small>{work.note}</small>
+              </span>
+              <ArrowRight size={18} />
+            </button>
+            <button
+              className="line-alternative"
+              aria-label={titleStarted ? '继续补画名' : '补写画名'}
+              onClick={() => {
+                showExercises(false);
+                onTitle();
+              }}
+            >
+              <span>
+                <strong>{titleStarted ? '继续补画名' : '补写画名'}</strong>
+                <small>读线索，试着把画名补完整。</small>
+              </span>
+              <ArrowRight size={18} />
+            </button>
+          </div>
+        </Sheet>
+      )}
       {writing && (
         <Sheet title="观画随笔" close={() => write(false)}>
           <div className="reflection">
